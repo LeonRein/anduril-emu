@@ -130,3 +130,14 @@ test('channel menu (9H): enable aux red, then 3C switches channels', async () =>
   click(b, 3); b.run(1);
   assert.equal(b.readVar('channel_mode'), 2);
 });
+
+test('ramp tables from the firmware map output back to ramp levels', () => {
+  const b = boot();
+  const { main, aux } = b.rampTables();
+  assert.ok(main && aux);
+  for (let lvl = 2; lvl <= 150; lvl++) assert.ok(main[lvl] >= main[lvl - 1], `main ramp monotonic at ${lvl}`);
+  click(b); b.run(0.8);  // on at level 50
+  const pos = LumeX1C.rampPosition(main, b.takeOutputs().mainNow);
+  assert.ok(Math.abs(pos - 50) < 0.5, `level 50 -> position ${pos}`);
+  assert.equal(aux[150], 1530);
+});

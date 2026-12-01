@@ -328,14 +328,27 @@ function fmtLm(lm) {
 }
 const fmtMa = (v) => v <= 0 ? '0' : v < 0.1 ? v.toFixed(3) : v < 10 ? v.toFixed(2) : v.toFixed(1);
 // the same perceived-brightness scale for every bar on the stage
-const auxToB = (ma, i) => ma <= 0 ? 0 : Math.min(1, Math.log10(1 + ma / AUX_FULL_MA[i] * 2000) / Math.log10(2001));
+// Bars show the output as a position on the firmware's own ramp (read from
+// its tables), so they fill at a constant speed while ramping.
+const AUX_UNITS_MAX = 1530;  // aw2016 units at full scale (30 mA, PWM 255)
+function mainBar(lm) {
+  const t = board.rampTables().main;
+  if (!t) return lmToB(lm);
+  return Math.min(1, LumeX1C.rampPosition(t, lm) / 150);
+}
+function auxBar(ma, i) {
+  const t = board.rampTables().aux;
+  const u = ma / AUX_FULL_MA[i];
+  if (!t) return Math.min(1, u);
+  return Math.min(1, LumeX1C.rampPosition(t, u * AUX_UNITS_MAX) / 150);
+}
 
 function renderOutputs(o) {
   $('val-main').textContent = fmtLm(o.mainLumens);
-  $('bar-main').style.width = `${lmToB(o.mainLumens) * 100}%`;
+  $('bar-main').style.width = `${mainBar(o.mainLumens) * 100}%`;
   const [r, g, bl] = o.auxMilliamps;
   $('val-aux').textContent = `${fmtMa(r)} / ${fmtMa(g)} / ${fmtMa(bl)} mA`;
-  [r, g, bl].forEach((v, i) => { $('bar-' + 'rgb'[i]).style.width = `${auxToB(v, i) * 100}%`; });
+  [r, g, bl].forEach((v, i) => { $('bar-' + 'rgb'[i]).style.width = `${auxBar(v, i) * 100}%`; });
   const look = auxLook(o.auxMilliamps);
   $('aux-swatch').style.background = look
     ? `rgb(${look.chroma.map((c) => Math.round(255 * c * (0.35 + 0.65 * look.bright))).join(',')})` : '';

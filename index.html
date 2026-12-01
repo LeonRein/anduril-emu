@@ -39,6 +39,7 @@
   --accent: #f0a04b; --accent-soft: #3a2a18; --good: #63c08a; --stage-edge: #2b333c; --err: #ff8a7a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body {
   background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font-body);
@@ -171,7 +172,7 @@ details > summary { cursor: pointer; }
           <span class="name">Main LED</span>
           <div class="bars"><div class="track"><div class="fill" id="bar-main" style="background:#f3e6c8"></div></div></div>
           <span class="val" id="val-main">0 lm</span>
-          <span class="sub">light output</span>
+          <span class="sub">light output · bar: position on the ramp</span>
         </div>
         <div class="out">
           <span class="name"><i class="swatch" id="aux-swatch"></i>Aux LEDs</span>
@@ -181,7 +182,7 @@ details > summary { cursor: pointer; }
             <div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div>
           </div>
           <span class="val" id="val-aux">0 / 0 / 0 mA</span>
-          <span class="sub">drive current per color (red / green / blue)</span>
+          <span class="sub">drive current per color (red / green / blue) · bars: position on the aux ramp</span>
         </div>
         <div class="out">
           <span class="name">Button LED</span>

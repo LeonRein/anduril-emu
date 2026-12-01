@@ -100,12 +100,59 @@ export class LumeX1C {
     if (pin(5)) path = 3; else if (pin(6)) path = 2; else if (pin(7)) path = 1;
     this.mainInfo = { path, dac: code, vref, boost: !!boost };
     if (!boost || !dacOn || !path || !code) return 0;
+    return LumeX1C.lumens(code, vref, path);
+  }
+
+  // light output for a DAC code, Vref (mV) and current-sense path
+  static lumens(code, vrefMv, path) {
     // units = DAC voltage in mV; gains derived from the ramp tables
     // (dac-scale.py: high path = 96x low path; moon path: 0.1 lm at 2500 units)
-    const units = code / 1023 * vref;
+    const units = code / 1023 * vrefMv;
     if (path === 3) return units * 96 / 80;
     if (path === 2) return units / 80;
-    return units / 25000;
+    if (path === 1) return units / 25000;
+    return 0;
+  }
+
+  // The firmware's own ramp, read from its tables: light output (main LED)
+  // and aw2016 units (aux channels) for each ramp level 1..150.  Used to show
+  // any output as a position on the ramp, so bars fill evenly while ramping.
+  rampTables() {
+    if (this._ramp !== undefined) return this._ramp;
+    const t = (name) => this.flashSyms.get(name);
+    const p1 = t('pwm1_levels'), p2 = t('pwm2_levels'), p3 = t('pwm3_levels');
+    const f = this.mcu.flash;
+    const u16 = (a, i) => f[a + 2 * i] | (f[a + 2 * i + 1] << 8);
+    let main = null, aux = null;
+    if (p1 && p2 && p1.size >= 300 && p2.size >= 150) {
+      main = new Float64Array(151);
+      for (let lvl = 1; lvl <= 150; lvl++) {
+        // current-sense paths by level, as in this board's hwdef
+        // (LED_PATH2_PIN_LEVEL_MIN = 6, LED_PATH3_PIN_LEVEL_MIN = 51)
+        const path = lvl >= 51 ? 3 : lvl >= 6 ? 2 : 1;
+        main[lvl] = LumeX1C.lumens(u16(p1.addr, lvl - 1), VREF_MV[f[p2.addr + lvl - 1] & 7] ?? 1024, path);
+      }
+    }
+    if (p3 && p3.size >= 300) {
+      aux = new Float64Array(151);
+      for (let lvl = 1; lvl <= 150; lvl++) aux[lvl] = u16(p3.addr, lvl - 1);
+    }
+    this._ramp = { main, aux };
+    return this._ramp;
+  }
+
+  // position on the ramp (0..150, fractional) for a value, given a table of
+  // values per level; uses the highest level whose value doesn't exceed it
+  static rampPosition(table, v) {
+    if (!table || v <= 0) return 0;
+    if (v <= table[1]) return v / table[1];
+    for (let lvl = 2; lvl <= 150; lvl++) {
+      if (v < table[lvl]) {
+        const lo = table[lvl - 1], hi = table[lvl];
+        return lvl - 1 + (hi > lo ? (v - lo) / (hi - lo) : 0);
+      }
+    }
+    return 150;
   }
 
   computeButtonLed() {

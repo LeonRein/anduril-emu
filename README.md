@@ -23,12 +23,24 @@ npm run serve      # python3 -m http.server 8000
 ```
 
 The page starts with the firmware in `firmware/default.js`. Other builds for
-the same hardware can be loaded with "Andere Firmware laden".
+the same hardware can be loaded with "Load other firmware".
 
 Settings (EEPROM) are kept in the browser's local storage per firmware file,
 so they survive a reload, like a battery change on the real light.
-"Akku raus und wieder rein" restarts the MCU with the same EEPROM; holding the
+"Remove and reinsert battery" restarts the MCU with the same EEPROM; holding the
 switch while doing that is Anduril's factory reset.
+
+## Menu assistant
+
+Anduril's config menus are driven by timing: hold until the right item
+blinks, let go, then click N times while the light buzzes. The page reads
+the menu state from the running firmware (`config_step`, `entry_step`,
+`number_entry_value`, the state stack) and explains each step: which item
+is selected, when to let go, how many clicks were counted, and when the
+value gets saved. It covers all config menus (ramp, Simple UI, ramp extras,
+misc, voltage, thermal, auto-lock, tactical, channel modes). The number of
+items per menu comes from the firmware itself; only the item names and
+explanations are built in (`src/anduril.js`).
 
 ## How it works
 
@@ -39,7 +51,8 @@ switch while doing that is Anduril's factory reset.
 | MCU | `src/mcu/avrdd.js` | AVR32DD20 memory map and peripherals: PORT/VPORT with pin-change interrupts, RTC/PIT, CLKCTRL (clock speed and prescaler), SLPCTRL, ADC0 (VDD/10 and temperature), VREF, DAC0, TWI host, NVMCTRL/EEPROM, RSTCTRL, WDT, SIGROW |
 | aw2016 | `src/devices/aw2016.js` | I2C RGB LED driver after datasheet V1.4: registers, standby write rules, software reset, IMAX/CUR/PWM current, breathing patterns |
 | Board | `src/boards/lume-x1-c.js` | Wiring of the Lume-X1-C: e-switch on PD4, boost enable, the three current-sense paths, DAC + Vref to lumens, button LED, aw2016 on the I2C bus |
-| Page | `index.html`, `app.js` | Front view of the light, switch, readouts, battery and temperature sliders |
+| Anduril | `src/anduril.js` | Reads Anduril's state from RAM via ELF symbols: state stack, menus, enabled channels |
+| Page | `index.html`, `app.js` | Front view of the light, switch, readouts, menu assistant, battery and temperature sliders |
 
 Time is kept in emulated seconds. While the MCU sleeps (most of the time, for
 Anduril), the emulator skips ahead to the next wake-up event, so it is
@@ -72,7 +85,8 @@ npm test
   with `-Os` and `-O2`, and compares its results with a native build.
 - `test/firmware.test.mjs` runs the real Anduril firmware and checks
   booting, on/off, ramping, turbo, battery check digits, lockout, saving
-  settings across a battery change, and low-voltage behavior.
+  settings across a battery change, low-voltage behavior, and enabling a
+  channel through the 9H menu.
 
 ## Updating the default firmware
 

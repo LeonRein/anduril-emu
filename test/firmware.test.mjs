@@ -119,7 +119,7 @@ test('channel menu (9H): enable aux red, then 3C switches channels', async () =>
   assert.equal(ins.channelsEnabled(), 0b1);
   click(b, 9, 3.4);              // 9H, hold until item 3 (aux red)
   let m = ins.menu(b.time, false);
-  assert.equal(m.title, 'Kanal-Menü');
+  assert.equal(m.title, 'Channel modes');
   assert.equal(m.step, 3);
   b.run(1);
   m = ins.menu(b.time, false);

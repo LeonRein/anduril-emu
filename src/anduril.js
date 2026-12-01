@@ -3,91 +3,91 @@
 // Everything here is read-only; it never changes what the firmware does.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-const CHANNELS_X1C = ['Haupt-LEDs', 'Aux HSV', 'Aux Rot', 'Aux Gelb', 'Aux Grün', 'Aux Cyan', 'Aux Blau', 'Aux Lila', 'Aux Weiß'];
+const CHANNELS_X1C = ['Main LEDs', 'Aux HSV', 'Aux red', 'Aux yellow', 'Aux green', 'Aux cyan', 'Aux blue', 'Aux purple', 'Aux white'];
 
-const ZERO_KEEPS = '0 Klicks = unverändert.';
+const ZERO_KEEPS = '0 clicks = no change.';
 
 // config menus of Anduril (as built for &hank-lume-x1-c, 2026)
 // items: [name, what the number means]
 export const MENUS = {
   ramp_config_state: {
-    title: 'Rampen-Menü',
-    open: 'Rampe: 7H',
+    title: 'Ramp config',
+    open: 'Ramp: 7H',
     items: (ins) => [
-      ['Untergrenze (Floor)', `Klicks = niedrigstes Level (1 bis 150). ${ZERO_KEEPS}`],
-      ['Obergrenze (Ceiling)', `Gezählt von oben: 1 Klick = Level 150, 2 = 149, 21 = 130 usw. ${ZERO_KEEPS}`],
+      ['Floor', `Clicks = lowest level (1 to 150). ${ZERO_KEEPS}`],
+      ['Ceiling', `Counted from the top: 1 click = level 150, 2 = 149, 21 = 130, and so on. ${ZERO_KEEPS}`],
       ins.rampStyle() === 1
-        ? ['Anzahl Stufen', `Klicks = Stufen der gestuften Rampe. ${ZERO_KEEPS}`]
-        : ['Rampen-Tempo', `1 = schnellstes Tempo, 2 = halb so schnell, 3 = ein Drittel usw. ${ZERO_KEEPS}`],
+        ? ['Number of steps', `Clicks = steps in the stepped ramp. ${ZERO_KEEPS}`]
+        : ['Ramp speed', `1 = fastest, 2 = half as fast, 3 = a third, and so on. ${ZERO_KEEPS}`],
     ],
   },
   simple_ui_config_state: {
-    title: 'Simple-UI-Menü',
-    open: 'Aus: 10H (im Advanced UI)',
+    title: 'Simple UI config',
+    open: 'Off: 10H (in Advanced UI)',
     items: () => [
-      ['Untergrenze (Floor)', `Klicks = niedrigstes Level. ${ZERO_KEEPS}`],
-      ['Obergrenze (Ceiling)', `Gezählt von oben: 1 Klick = Level 150, 2 = 149 usw. ${ZERO_KEEPS}`],
-      ['Anzahl Stufen', `Klicks = Stufen der Simple-UI-Rampe. ${ZERO_KEEPS}`],
-      ['Turbo-Verhalten (2C)', '0 = kein Turbo, 1 = 2C geht direkt auf Turbo, 2 = 2C geht aufs Ceiling, von dort auf Turbo.'],
+      ['Floor', `Clicks = lowest level. ${ZERO_KEEPS}`],
+      ['Ceiling', `Counted from the top: 1 click = level 150, 2 = 149, and so on. ${ZERO_KEEPS}`],
+      ['Number of steps', `Clicks = steps in the Simple UI ramp. ${ZERO_KEEPS}`],
+      ['Turbo style (2C)', '0 = no turbo, 1 = 2C goes straight to turbo, 2 = 2C goes to the ceiling, then to turbo.'],
     ],
   },
   ramp_extras_config_state: {
-    title: 'Rampen-Extras',
-    open: 'Rampe: 10H',
+    title: 'Ramp extras',
+    open: 'Ramp: 10H',
     items: () => [
-      ['Manual Memory ausschalten', 'Wählen genügt, Klicks sind egal: danach merkt sich die Lampe wieder automatisch die letzte Helligkeit.'],
-      ['Manual-Memory-Timer', 'Klicks = Minuten, nach denen die Lampe wieder auf die gespeicherte Helligkeit geht. 0 = Timer aus.'],
-      ['Nach dem Mond weiterrampen', '0 = beim Halten aus dem Aus nach dem Mond weiter hochrampen, 1 oder mehr = beim Mond bleiben.'],
-      ['Turbo-Verhalten (2C)', '0 = kein Turbo, 1 = 2C geht direkt auf Turbo (Anduril 1), 2 = 2C aufs Ceiling, von dort auf Turbo (Anduril 2).'],
-      ['Smooth Steps', '0 = aus (Helligkeit springt), 1 = an (sanfte Übergänge).'],
+      ['Turn off manual memory', 'Selecting it is enough, clicks don\'t matter: the light goes back to remembering the last brightness automatically.'],
+      ['Manual memory timer', 'Clicks = minutes after which the light goes back to the saved brightness. 0 = timer off.'],
+      ['Ramp after moon', '0 = when holding from off, keep ramping up after moon; 1 or more = stay at moon.'],
+      ['Turbo style (2C)', '0 = no turbo, 1 = 2C goes straight to turbo (Anduril 1), 2 = 2C goes to the ceiling, then to turbo (Anduril 2).'],
+      ['Smooth steps', '0 = off (brightness jumps), 1 = on (smooth transitions).'],
     ],
   },
   globals_config_state: {
-    title: 'Globales Menü',
-    open: 'Aus: 9H',
+    title: 'Misc config',
+    open: 'Off: 9H',
     items: () => [
-      ['Tint-Rampe', '0 = stufenlos, 1 = nur Mitte, 2 oder mehr = Anzahl Stufen.'],
+      ['Tint ramp style', '0 = smooth, 1 = middle only, 2 or more = number of steps.'],
     ],
   },
   voltage_config_state: {
-    title: 'Spannungs-Menü',
-    open: 'Batteriecheck: 7H',
+    title: 'Voltage config',
+    open: 'Batt check: 7H',
     items: () => [
-      ['Spannungskorrektur', '20 = keine Korrektur, je Klick mehr oder weniger 0,01 V (19 = −0,01 V, 21 = +0,01 V). Halten zählt +10. 0 = unverändert.'],
-      ['Spannungsanzeige nach dem Ausschalten', 'Klicks = Sekunden, die die Aux-LEDs nach dem Ausschalten die Akkufarbe zeigen. 0 = aus.'],
-      ['Aux „niedrig“ beim Leuchten ab Level', '0 = nie, sonst Klicks = Level, ab dem die Aux-LEDs im Betrieb schwach leuchten.'],
-      ['Aux „hoch“ beim Leuchten ab Level', '0 = nie, sonst Klicks = Level, ab dem die Aux-LEDs im Betrieb hell leuchten.'],
-      ['Aux während des Leuchtens', '0 = aus, 1 = nur Taster-LED, 2 = nur RGB-Aux, 3 = beide.'],
+      ['Voltage correction', '20 = no correction, each click more or less is 0.01 V (19 = -0.01 V, 21 = +0.01 V). Holding counts +10. 0 = no change.'],
+      ['Voltage display after turning off', 'Clicks = seconds the aux LEDs show the battery color after turning off. 0 = off.'],
+      ['Aux "low" while on, from level', '0 = never, otherwise clicks = level at which the aux LEDs glow low while the light is on.'],
+      ['Aux "high" while on, from level', '0 = never, otherwise clicks = level at which the aux LEDs glow high while the light is on.'],
+      ['Aux while on', '0 = off, 1 = button LED only, 2 = RGB aux only, 3 = both.'],
     ],
   },
   thermal_config_state: {
-    title: 'Temperatur-Menü',
-    open: 'Temperaturcheck: 7H',
+    title: 'Thermal config',
+    open: 'Temp check: 7H',
     items: () => [
-      ['Aktuelle Temperatur', `Klicks = aktuelle Temperatur in °C (kalibriert den Sensor). Halten zählt +10. ${ZERO_KEEPS}`],
-      ['Temperatur-Limit', `Limit = 30 °C + Klicks − 1 (z. B. 21 Klicks = 50 °C). Halten zählt +10. ${ZERO_KEEPS}`],
+      ['Current temperature', `Clicks = current temperature in °C (calibrates the sensor). Holding counts +10. ${ZERO_KEEPS}`],
+      ['Temperature limit', `Limit = 30 °C + clicks - 1 (for example 21 clicks = 50 °C). Holding counts +10. ${ZERO_KEEPS}`],
     ],
   },
   autolock_config_state: {
-    title: 'Auto-Lock-Menü',
+    title: 'Auto-lock config',
     open: 'Lockout: 10H',
     items: () => [
-      ['Auto-Lock nach', 'Klicks = Minuten, nach denen die Lampe im Aus von selbst sperrt. 0 = aus.'],
+      ['Auto-lock after', 'Clicks = minutes after which the light locks itself while off. 0 = off.'],
     ],
   },
   tactical_config_state: {
-    title: 'Tactical-Menü',
+    title: 'Tactical config',
     open: 'Tactical: 7H',
     items: () => [1, 2, 3].map((n) => [`Slot ${n} (${n}H)`,
-      'Klicks = Level 1 bis 150, Halten zählt +10. Werte über 150 wählen Strobe-Modi.']),
+      'Clicks = level 1 to 150, holding counts +10. Values above 150 select strobe modes.']),
   },
   channel_mode_config_state: {
-    title: 'Kanal-Menü',
-    open: 'An: 9H (Advanced UI)',
+    title: 'Channel modes',
+    open: 'On: 9H (Advanced UI)',
     items: (ins) => {
       const mask = ins.channelsEnabled();
       return CHANNELS_X1C.map((name, i) => [name,
-        `1 Klick = an, nicht klicken = aus.${mask === undefined ? '' : (mask >> i) & 1 ? ' Zurzeit: an.' : ' Zurzeit: aus.'}`]);
+        `1 click = on, no click = off.${mask === undefined ? '' : (mask >> i) & 1 ? ' Currently: on.' : ' Currently: off.'}`]);
     },
   },
 };
@@ -189,7 +189,7 @@ export class AndurilInspector {
     const def = MENUS[id];
     const items = def.items(this);
     const numSteps = this.menuSteps[id] ?? items.length;
-    while (items.length < numSteps) items.push([`Punkt ${items.length + 1}`, '']);
+    while (items.length < numSteps) items.push([`Item ${items.length + 1}`, '']);
     items.length = numSteps;
 
     const top = stack[stack.length - 1];

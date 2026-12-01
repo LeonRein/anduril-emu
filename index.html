@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -143,23 +143,23 @@ details > summary { cursor: pointer; }
 <div class="wrap">
   <header>
     <h1>Anduril Emulator <small id="board-name">Lume-X1-C · AVR32DD20</small></h1>
-    <div class="fwline" id="fw-line">Firmware wird geladen …</div>
+    <div class="fwline" id="fw-line">Loading firmware …</div>
   </header>
 
   <div class="main">
-    <section class="stage" aria-label="Lampe">
-      <canvas id="view" width="720" height="720" aria-label="Vorderansicht der Lampe: Haupt-LED und Aux-LEDs"></canvas>
+    <section class="stage" aria-label="Flashlight">
+      <canvas id="view" width="720" height="720" aria-label="Front view of the light: main LED and aux LEDs"></canvas>
       <div class="stage-row">
-        <div class="switch" id="switch" role="button" tabindex="0" aria-label="Schalter (gedrückt halten)" aria-pressed="false"></div>
-        <div class="hint">Schalter: <kbd>Enter</kbd> oder <kbd>Leertaste</kbd> drücken und halten, oder mit Maus / Finger auf den Knopf.<br>Die Firmware läuft Befehl für Befehl, wie auf dem echten Mikrocontroller.</div>
+        <div class="switch" id="switch" role="button" tabindex="0" aria-label="Switch (press and hold)" aria-pressed="false"></div>
+        <div class="hint">Switch: press and hold <kbd>Enter</kbd> or <kbd>Space</kbd>, or use the mouse / your finger on the button.<br>The firmware runs instruction by instruction, like on the real microcontroller.</div>
       </div>
       <div class="readouts">
-        <div class="ro"><div class="k">Haupt-LED</div><div class="v" id="ro-lm">0 lm</div><div class="s" id="ro-path">aus</div></div>
+        <div class="ro"><div class="k">Main LED</div><div class="v" id="ro-lm">0 lm</div><div class="s" id="ro-path">off</div></div>
         <div class="ro"><div class="k">Aux RGB</div><div class="v" id="ro-aux">0.00 mA</div><div class="s" id="ro-auxdet">R 0 · G 0 · B 0</div></div>
-        <div class="ro"><div class="k">Modus</div><div class="v" id="ro-state">–</div><div class="s" id="ro-level">Level –</div></div>
+        <div class="ro"><div class="k">Mode</div><div class="v" id="ro-state">–</div><div class="s" id="ro-level">Level –</div></div>
       </div>
       <div class="mh" id="mh" aria-live="polite">
-        <div class="mh-idle" id="mh-idle">Kein Menü offen. Menüs gibt es im Advanced UI, zum Beispiel <code>7H</code> in der Rampe (Rampe), <code>9H</code> bei eingeschalteter Lampe (Kanäle), <code>10H</code> in der Rampe (Extras). Hier steht dann, wann du loslassen und wie oft du klicken musst.</div>
+        <div class="mh-idle" id="mh-idle">No menu open. Menus are in the Advanced UI, for example <code>7H</code> in the ramp (ramp config), <code>9H</code> while the light is on (channel modes), <code>10H</code> in the ramp (ramp extras). This box then tells you when to let go and how many times to click.</div>
         <div id="mh-active" hidden>
           <div class="mh-head"><b id="mh-title">–</b><span id="mh-open"></span></div>
           <div class="mh-now" id="mh-now"></div>
@@ -171,80 +171,80 @@ details > summary { cursor: pointer; }
 
     <div class="panel">
       <section class="card">
-        <h2>Zustand</h2>
+        <h2>State</h2>
         <dl class="kv">
-          <dt>Modus</dt><dd><span class="state-pill" id="st-state">–</span> <span id="st-raw"></span></dd>
+          <dt>Mode</dt><dd><span class="state-pill" id="st-state">–</span> <span id="st-raw"></span></dd>
           <dt>Level</dt><dd id="st-level">–</dd>
-          <dt>Kanal</dt><dd id="st-channel">–</dd>
-          <dt>Freigeschaltet</dt><dd id="st-enabled">–</dd>
-          <dt>Laufzeit</dt><dd id="st-time">0.0 s</dd>
-          <dt>Prozessor</dt><dd id="st-cpu">–</dd>
+          <dt>Channel</dt><dd id="st-channel">–</dd>
+          <dt>Enabled</dt><dd id="st-enabled">–</dd>
+          <dt>Run time</dt><dd id="st-time">0.0 s</dd>
+          <dt>CPU</dt><dd id="st-cpu">–</dd>
         </dl>
       </section>
 
       <section class="card">
-        <h2>Aux-LEDs (aw2016)</h2>
+        <h2>Aux LEDs (aw2016)</h2>
         <div class="bars">
-          <div class="bar"><span>Rot</span><div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div><span class="num" id="num-r">0.000 mA</span></div>
-          <div class="bar"><span>Grün</span><div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div><span class="num" id="num-g">0.000 mA</span></div>
-          <div class="bar"><span>Blau</span><div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div><span class="num" id="num-b">0.000 mA</span></div>
-          <div class="bar"><span>Taster</span><div class="track"><div class="fill" id="bar-btn" style="background:#8e9aa6"></div></div><span class="num" id="num-btn">aus</span></div>
+          <div class="bar"><span>Red</span><div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div><span class="num" id="num-r">0.000 mA</span></div>
+          <div class="bar"><span>Green</span><div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div><span class="num" id="num-g">0.000 mA</span></div>
+          <div class="bar"><span>Blue</span><div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div><span class="num" id="num-b">0.000 mA</span></div>
+          <div class="bar"><span>Button</span><div class="track"><div class="fill" id="bar-btn" style="background:#8e9aa6"></div></div><span class="num" id="num-btn">off</span></div>
         </div>
         <div class="ctl">
-          <label for="curve">PWM-Kennlinie</label>
+          <label for="curve">PWM curve</label>
           <select id="curve">
-            <option value="linear">linear (Annahme der Firmware)</option>
-            <option value="exp">exponentiell (laut Datenblatt?)</option>
+            <option value="linear">linear (what the firmware assumes)</option>
+            <option value="exp">exponential (datasheet?)</option>
           </select>
           <span></span>
         </div>
-        <p class="note">Das Datenblatt nennt die PWM „exponentiell“, sagt aber nicht eindeutig, ob das für feste PWM-Werte gilt. Mit der Umschaltung lässt sich vergleichen, wie die Aux-Rampe in beiden Fällen aussähe.</p>
+        <p class="note">The datasheet calls the PWM "exponential", but doesn't say clearly whether that applies to fixed PWM values. Switching the curve shows how the aux ramp would look either way.</p>
       </section>
 
       <section class="card">
-        <h2>Umgebung</h2>
-        <div class="ctl"><label for="batt">Akkuspannung</label><input id="batt" type="range" min="2.7" max="4.35" step="0.01" value="4.00"><output id="batt-out" for="batt">4.00 V</output></div>
-        <div class="ctl"><label for="temp">Temperatur</label><input id="temp" type="range" min="-10" max="80" step="1" value="25"><output id="temp-out" for="temp">25 °C</output></div>
+        <h2>Environment</h2>
+        <div class="ctl"><label for="batt">Battery voltage</label><input id="batt" type="range" min="2.7" max="4.35" step="0.01" value="4.00"><output id="batt-out" for="batt">4.00 V</output></div>
+        <div class="ctl"><label for="temp">Temperature</label><input id="temp" type="range" min="-10" max="80" step="1" value="25"><output id="temp-out" for="temp">25 °C</output></div>
       </section>
 
       <section class="card">
         <h2>Simulation</h2>
-        <div class="btns" role="group" aria-label="Geschwindigkeit">
+        <div class="btns" role="group" aria-label="Speed">
           <button class="b" data-speed="0" type="button">Pause</button>
           <button class="b" data-speed="0.25" type="button">¼×</button>
-          <button class="b" data-speed="1" type="button" aria-pressed="true">Echtzeit</button>
+          <button class="b" data-speed="1" type="button" aria-pressed="true">Real time</button>
           <button class="b" data-speed="4" type="button">4×</button>
         </div>
         <div class="btns">
-          <button class="b" id="btn-power" type="button">Akku raus und wieder rein</button>
-          <button class="b" id="btn-factory" type="button">Einstellungen löschen</button>
-          <label class="b">Andere Firmware laden …<input id="file" type="file" accept=".hex,.elf,.ihex"></label>
+          <button class="b" id="btn-power" type="button">Remove and reinsert battery</button>
+          <button class="b" id="btn-factory" type="button">Clear settings</button>
+          <label class="b">Load other firmware …<input id="file" type="file" accept=".hex,.elf,.ihex"></label>
         </div>
-        <p class="note" id="factory-confirm" hidden>Noch einmal klicken, um das EEPROM zu löschen und neu zu starten.</p>
-        <p class="note">Einstellungen (EEPROM) bleiben in diesem Browser gespeichert, wie in der echten Lampe nach einem Akkuwechsel. Eigene Firmware muss für <code>&amp;hank-lume-x1-c</code> gebaut sein; nur diese Hardware ist nachgebildet.</p>
+        <p class="note" id="factory-confirm" hidden>Click again to clear the EEPROM and restart.</p>
+        <p class="note">Settings (EEPROM) are kept in this browser, like on the real light after a battery change. Your own firmware must be built for <code>&amp;hank-lume-x1-c</code>; only this hardware is emulated.</p>
         <p class="err" id="err" hidden></p>
       </section>
 
       <section class="card">
-        <h2>Ereignisse</h2>
+        <h2>Events</h2>
         <ul class="log" id="log"></ul>
       </section>
 
       <section class="card">
         <details>
-          <summary><h2 style="display:inline">Kurzreferenz</h2></summary>
+          <summary><h2 style="display:inline">Quick reference</h2></summary>
           <table class="ref">
-            <tr><td>1C</td><td>Ein / Aus</td></tr>
-            <tr><td>1H</td><td>Aus: niedrigste Stufe · An: heller / dunkler rampen</td></tr>
-            <tr><td>2C</td><td>Aus: Ceiling · An: Turbo / zurück</td></tr>
-            <tr><td>3C</td><td>Aus: Batteriecheck · An: nächster Kanal (Advanced UI)</td></tr>
-            <tr><td>4C</td><td>Aus: Lockout · im Lockout: entsperren</td></tr>
-            <tr><td>3H</td><td>Aus: Strobe-Modi (Advanced UI)</td></tr>
-            <tr><td>10H</td><td>Aus: Simple UI ↔ Advanced UI</td></tr>
-            <tr><td>7H</td><td>Rampe: Rampen-Menü (Floor, Ceiling, Tempo/Stufen)</td></tr>
-            <tr><td>9H</td><td>An: Kanal-Menü (Kanäle freischalten)</td></tr>
-            <tr><td>10H</td><td>Rampe: Rampen-Extras (Memory, Turbo-Stil, Smooth Steps)</td></tr>
-            <tr><td>13H</td><td>Werkseinstellungen: Taste halten und dabei „Akku raus und wieder rein“ klicken</td></tr>
+            <tr><td>1C</td><td>On / off</td></tr>
+            <tr><td>1H</td><td>Off: lowest level · On: ramp brighter / dimmer</td></tr>
+            <tr><td>2C</td><td>Off: ceiling · On: turbo / back</td></tr>
+            <tr><td>3C</td><td>Off: battery check · On: next channel, or smooth / stepped ramp if only one channel is enabled</td></tr>
+            <tr><td>4C</td><td>Off or on: lockout · In lockout: 3C unlocks, 4C turns on</td></tr>
+            <tr><td>3H</td><td>Off: strobe modes (Advanced UI)</td></tr>
+            <tr><td>10H</td><td>Off: Simple UI ↔ Advanced UI</td></tr>
+            <tr><td>7H</td><td>Ramp: ramp config (floor, ceiling, speed / steps)</td></tr>
+            <tr><td>9H</td><td>On: channel modes (enable / disable channels)</td></tr>
+            <tr><td>10H</td><td>Ramp: ramp extras (manual memory, turbo style, smooth steps)</td></tr>
+            <tr><td>13H</td><td>Factory reset: hold the switch and click "Remove and reinsert battery"</td></tr>
           </table>
         </details>
       </section>

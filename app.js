@@ -8,31 +8,32 @@ import { AndurilInspector } from './src/anduril.js';
 const $ = (id) => document.getElementById(id);
 
 const STATE_NAMES = {
-  off_state: 'Aus',
-  steady_state: 'Rampe',
+  off_state: 'Off',
+  steady_state: 'Ramp',
   lockout_state: 'Lockout',
-  battcheck_state: 'Batteriecheck',
-  tempcheck_state: 'Temperaturcheck',
-  smooth_povd_state: 'Spannungsanzeige',
-  strobe_state: 'Strobe / Blinkmodi',
+  battcheck_state: 'Battery check',
+  tempcheck_state: 'Temperature check',
+  smooth_povd_state: 'Voltage display',
+  strobe_state: 'Strobe / blinky',
   beacon_state: 'Beacon',
   sos_state: 'SOS',
   momentary_state: 'Momentary',
   tactical_state: 'Tactical',
-  version_check_state: 'Versionsanzeige',
-  config_state: 'Konfigurationsmenü',
-  ramp_config_state: 'Rampen-Konfiguration',
-  channel_mode_config_state: 'Kanal-Menü',
-  globals_config_state: 'Globale Einstellungen',
-  voltage_config_state: 'Spannungs-Menü',
-  thermal_config_state: 'Temperatur-Menü',
-  manual_memory_timer_config_state: 'Memory-Timer-Menü',
-  ramp_extras_config_state: 'Rampen-Extras',
-  sunset_timer_state: 'Sunset-Timer',
-  factory_reset_state: 'Werksreset',
+  version_check_state: 'Version check',
+  number_entry_state: 'Number entry',
+  ramp_config_state: 'Ramp config',
+  simple_ui_config_state: 'Simple UI config',
+  channel_mode_config_state: 'Channel modes',
+  globals_config_state: 'Misc config',
+  voltage_config_state: 'Voltage config',
+  thermal_config_state: 'Thermal config',
+  autolock_config_state: 'Auto-lock config',
+  tactical_config_state: 'Tactical config',
+  ramp_extras_config_state: 'Ramp extras',
+  factory_reset_state: 'Factory reset',
 };
-const CHANNEL_NAMES = ['Haupt-LEDs', 'Aux HSV', 'Aux Rot', 'Aux Gelb', 'Aux Grün', 'Aux Cyan', 'Aux Blau', 'Aux Lila', 'Aux Weiß'];
-const PATH_NAMES = ['aus', 'Mond', 'niedrig', 'hoch'];
+const CHANNEL_NAMES = ['Main LEDs', 'Aux HSV', 'Aux red', 'Aux yellow', 'Aux green', 'Aux cyan', 'Aux blue', 'Aux purple', 'Aux white'];
+const PATH_NAMES = ['off', 'moon', 'low', 'high'];
 
 // ---------- persistence (per-viewer convenience only) ----------
 const store = {
@@ -80,13 +81,13 @@ function boot(eeprom) {
     prevMenu = null; savedMsg = null;
     $('err').hidden = true;
   } catch (e) {
-    showError(`Firmware konnte nicht geladen werden: ${e.message}`);
+    showError(`Could not load the firmware: ${e.message}`);
     return false;
   }
   const ver = board.versionString();
   $('fw-line').textContent = `${fw.name} · ${board.flashUsed} Bytes${ver ? ' · Version ' + ver : ''}`;
   lastState = ''; lastChannel = -1;
-  log('Akku eingesetzt (Neustart)');
+  log('Battery inserted (boot)');
   return true;
 }
 
@@ -99,7 +100,7 @@ function advance(ts) {
   if (board && speed > 0) {
     board.run(dt * speed);
     if (board.mcu.cpu.halted) {
-      showError(`Die CPU ist angehalten: ${board.mcu.cpu.haltReason}`);
+      showError(`The CPU stopped: ${board.mcu.cpu.haltReason}`);
       speed = 0; markSpeed();
     }
   }
@@ -113,7 +114,7 @@ function setButton(down) {
   if (board) board.setButton(down);
   $('switch').classList.toggle('down', down);
   $('switch').setAttribute('aria-pressed', down ? 'true' : 'false');
-  log(down ? 'Taste gedrückt' : 'Taste losgelassen', true);
+  log(down ? 'Switch pressed' : 'Switch released', true);
 }
 
 const sw = $('switch');
@@ -158,7 +159,7 @@ for (const b of document.querySelectorAll('[data-speed]')) {
 
 $('btn-power').addEventListener('click', () => {
   advance(performance.now());
-  log('Akku entnommen');
+  log('Battery removed');
   boot(board ? board.eepromBytes() : null);
 });
 
@@ -171,7 +172,7 @@ $('btn-factory').addEventListener('click', () => {
   }
   factoryArmed = false; $('factory-confirm').hidden = true;
   store.del(eepromKey());
-  log('Einstellungen gelöscht');
+  log('Settings cleared');
   boot(null);
 });
 
@@ -281,7 +282,7 @@ function render(o) {
   const mi = o.mainInfo;
   $('ro-path').textContent = o.mainLumens > 0
     ? `${PATH_NAMES[mi.path]} · DAC ${mi.dac} · ${(mi.vref / 1000).toFixed(mi.vref === 2500 ? 1 : 3)} V`
-    : 'aus';
+    : 'off';
   $('ro-aux').textContent = `${(r + g + bl).toFixed(2)} mA`;
   $('ro-auxdet').textContent = `R ${r.toFixed(2)} · G ${g.toFixed(2)} · B ${bl.toFixed(2)}`;
   for (const [id, v] of [['r', r], ['g', g], ['b', bl]]) {
@@ -290,7 +291,7 @@ function render(o) {
   }
   const bt = o.buttonLed;
   $('bar-btn').style.width = `${bt * 100}%`;
-  $('num-btn').textContent = bt > 0.5 ? 'hoch' : bt > 0.01 ? 'niedrig' : 'aus';
+  $('num-btn').textContent = bt > 0.5 ? 'high' : bt > 0.01 ? 'low' : 'off';
   sw.style.setProperty('--btnled', bt > 0.01 ? `rgba(160,200,255,${0.35 + 0.65 * bt})` : 'transparent');
   sw.style.setProperty('--btnglow', `${Math.round(bt * 18)}px`);
 
@@ -301,19 +302,19 @@ function render(o) {
   $('ro-state').textContent = nice;
   const act = board.readVar('actual_level'), mem = board.readVar('memorized_level');
   const ch = board.readVar('channel_mode');
-  $('st-level').textContent = `aktuell ${act} · gemerkt ${mem}`;
+  $('st-level').textContent = `actual ${act} · memorized ${mem}`;
   $('ro-level').textContent = `Level ${act} / 150`;
   $('st-channel').textContent = `${ch} · ${CHANNEL_NAMES[ch] || '?'}`;
   $('st-time').textContent = `${o.time.toFixed(1)} s`;
-  $('st-cpu').textContent = `${(board.mcu.freq / 1e6).toFixed(1)} MHz · ${o.sleeping ? 'schläft' : 'aktiv'}`;
+  $('st-cpu').textContent = `${(board.mcu.freq / 1e6).toFixed(1)} MHz · ${o.sleeping ? 'sleeping' : 'running'}`;
   const mask = inspector.channelsEnabled();
   if (mask !== undefined) {
     const names = CHANNEL_NAMES.filter((_, i) => (mask >> i) & 1);
-    $('st-enabled').textContent = names.length ? names.join(', ') : 'keiner';
-  } else $('st-enabled').textContent = 'unbekannt';
+    $('st-enabled').textContent = names.length ? names.join(', ') : 'none';
+  } else $('st-enabled').textContent = 'unknown';
   renderMenu(inspector.menu(o.time, buttonHeld), o.time);
-  if (raw !== lastState) { if (lastState) log(`Modus: ${nice}`); lastState = raw; }
-  if (ch !== lastChannel) { if (lastChannel >= 0 && !prevMenu) log(`Kanal: ${CHANNEL_NAMES[ch] || ch}`); lastChannel = ch; }
+  if (raw !== lastState) { if (lastState) log(`Mode: ${nice}`); lastState = raw; }
+  if (ch !== lastChannel) { if (lastChannel >= 0 && !prevMenu) log(`Channel: ${CHANNEL_NAMES[ch] || ch}`); lastChannel = ch; }
 }
 
 function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -324,8 +325,8 @@ function renderMenu(m, now) {
   if (prevMenu && !m && prevMenu.step >= 1 && prevMenu.step <= prevMenu.numSteps
       && (prevMenu.phase === 'entry' || prevMenu.phase === 'saving')) {
     const it = prevMenu.items[prevMenu.step - 1];
-    savedMsg = { text: `${prevMenu.title}: „${it[0]}“ auf ${prevMenu.value} gesetzt.`, until: now + 4 };
-    log(`Gespeichert: ${it[0]} = ${prevMenu.value}`);
+    savedMsg = { text: `${prevMenu.title}: "${it[0]}" set to ${prevMenu.value}.`, until: now + 4 };
+    log(`Saved: ${it[0]} = ${prevMenu.value}`);
   }
   prevMenu = m;
   if (!m) {
@@ -339,24 +340,24 @@ function renderMenu(m, now) {
   $('mh-idle').hidden = true;
   $('mh-active').hidden = false;
   $('mh-title').textContent = m.title;
-  $('mh-open').textContent = `geöffnet mit ${m.open}`;
+  $('mh-open').textContent = `opened with ${m.open}`;
   const cur = m.step >= 1 && m.step <= m.numSteps ? m.items[m.step - 1] : null;
   let html = '';
   switch (m.phase) {
     case 'select':
-      if (!m.step) html = 'Taste <strong>weiter halten</strong> …';
-      else html = `Punkt ${m.step}: <strong>${esc(cur[0])}</strong>. Jetzt <strong>loslassen</strong>, um ihn einzustellen.`
-        + (m.step < m.numSteps ? ` Weiter halten für Punkt ${m.step + 1}.` : ' Weiter halten beendet das Menü ohne Änderung.');
+      if (!m.step) html = '<strong>Keep holding</strong> the switch …';
+      else html = `Item ${m.step}: <strong>${esc(cur[0])}</strong>. <strong>Let go now</strong> to set it.`
+        + (m.step < m.numSteps ? ` Keep holding for item ${m.step + 1}.` : ' Holding longer exits the menu without changes.');
       break;
-    case 'end': html = 'Ende des Menüs. <strong>Loslassen</strong> beendet das Menü ohne Änderung.'; break;
-    case 'pause': html = `Gleich geht es los: Eingabe für <strong>${esc(cur ? cur[0] : 'Punkt ' + m.step)}</strong> …`; break;
+    case 'end': html = 'End of the menu. <strong>Letting go</strong> exits without changes.'; break;
+    case 'pause': html = `Get ready to enter a value for <strong>${esc(cur ? cur[0] : 'item ' + m.step)}</strong> …`; break;
     case 'entry':
-      html = `Jetzt <strong>klicken</strong>: Wert = Anzahl Klicks (Halten zählt +10). Bisher: <strong>${m.value}</strong>. `
-        + `Wird in ${m.remaining.toFixed(1)} s gespeichert.`
+      html = `<strong>Click now</strong>: value = number of clicks (holding counts +10). So far: <strong>${m.value}</strong>. `
+        + `Saved in ${m.remaining.toFixed(1)} s.`
         + (cur && cur[1] ? `<br><span style="color:#aeb8c3">${esc(cur[1])}</span>` : '');
       break;
-    case 'saving': html = `Gespeichert: <strong>${m.value}</strong>.`; break;
-    default: html = 'Menü offen …';
+    case 'saving': html = `Saved: <strong>${m.value}</strong>.`; break;
+    default: html = 'Menu open …';
   }
   $('mh-now').innerHTML = html;
   const showBar = m.total && (m.phase === 'select' || m.phase === 'entry' || m.phase === 'pause');

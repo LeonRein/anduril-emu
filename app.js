@@ -3,6 +3,7 @@
 
 import { LumeX1C } from './src/boards/lume-x1-c.js';
 import { defaultFirmware } from './firmware/default.js';
+import { AndurilInspector } from './src/anduril.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,6 +46,9 @@ const fromB64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 // ---------- emulator setup ----------
 let fw = { name: defaultFirmware.name, bytes: fromB64(defaultFirmware.base64) };
 let board = null;
+let inspector = null;
+let prevMenu = null;
+let savedMsg = null;
 let speed = 1;
 let lastTs = performance.now();
 let buttonHeld = false;
@@ -72,6 +76,8 @@ function makeBoard(eeprom) {
 function boot(eeprom) {
   try {
     board = makeBoard(eeprom);
+    inspector = new AndurilInspector(board);
+    prevMenu = null; savedMsg = null;
     $('err').hidden = true;
   } catch (e) {
     showError(`Firmware konnte nicht geladen werden: ${e.message}`);
@@ -300,8 +306,68 @@ function render(o) {
   $('st-channel').textContent = `${ch} · ${CHANNEL_NAMES[ch] || '?'}`;
   $('st-time').textContent = `${o.time.toFixed(1)} s`;
   $('st-cpu').textContent = `${(board.mcu.freq / 1e6).toFixed(1)} MHz · ${o.sleeping ? 'schläft' : 'aktiv'}`;
+  const mask = inspector.channelsEnabled();
+  if (mask !== undefined) {
+    const names = CHANNEL_NAMES.filter((_, i) => (mask >> i) & 1);
+    $('st-enabled').textContent = names.length ? names.join(', ') : 'keiner';
+  } else $('st-enabled').textContent = 'unbekannt';
+  renderMenu(inspector.menu(o.time, buttonHeld), o.time);
   if (raw !== lastState) { if (lastState) log(`Modus: ${nice}`); lastState = raw; }
-  if (ch !== lastChannel) { if (lastChannel >= 0) log(`Kanal: ${CHANNEL_NAMES[ch] || ch}`); lastChannel = ch; }
+  if (ch !== lastChannel) { if (lastChannel >= 0 && !prevMenu) log(`Kanal: ${CHANNEL_NAMES[ch] || ch}`); lastChannel = ch; }
+}
+
+function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+let menuKey = '';
+function renderMenu(m, now) {
+  // remember what was just saved, to show it for a moment afterwards
+  if (prevMenu && !m && prevMenu.step >= 1 && prevMenu.step <= prevMenu.numSteps
+      && (prevMenu.phase === 'entry' || prevMenu.phase === 'saving')) {
+    const it = prevMenu.items[prevMenu.step - 1];
+    savedMsg = { text: `${prevMenu.title}: „${it[0]}“ auf ${prevMenu.value} gesetzt.`, until: now + 4 };
+    log(`Gespeichert: ${it[0]} = ${prevMenu.value}`);
+  }
+  prevMenu = m;
+  if (!m) {
+    $('mh-active').hidden = true;
+    $('mh-idle').hidden = false;
+    if (savedMsg && now < savedMsg.until) $('mh-idle').textContent = savedMsg.text;
+    else if (savedMsg) { savedMsg = null; $('mh-idle').innerHTML = MH_IDLE; }
+    menuKey = '';
+    return;
+  }
+  $('mh-idle').hidden = true;
+  $('mh-active').hidden = false;
+  $('mh-title').textContent = m.title;
+  $('mh-open').textContent = `geöffnet mit ${m.open}`;
+  const cur = m.step >= 1 && m.step <= m.numSteps ? m.items[m.step - 1] : null;
+  let html = '';
+  switch (m.phase) {
+    case 'select':
+      if (!m.step) html = 'Taste <strong>weiter halten</strong> …';
+      else html = `Punkt ${m.step}: <strong>${esc(cur[0])}</strong>. Jetzt <strong>loslassen</strong>, um ihn einzustellen.`
+        + (m.step < m.numSteps ? ` Weiter halten für Punkt ${m.step + 1}.` : ' Weiter halten beendet das Menü ohne Änderung.');
+      break;
+    case 'end': html = 'Ende des Menüs. <strong>Loslassen</strong> beendet das Menü ohne Änderung.'; break;
+    case 'pause': html = `Gleich geht es los: Eingabe für <strong>${esc(cur ? cur[0] : 'Punkt ' + m.step)}</strong> …`; break;
+    case 'entry':
+      html = `Jetzt <strong>klicken</strong>: Wert = Anzahl Klicks (Halten zählt +10). Bisher: <strong>${m.value}</strong>. `
+        + `Wird in ${m.remaining.toFixed(1)} s gespeichert.`
+        + (cur && cur[1] ? `<br><span style="color:#aeb8c3">${esc(cur[1])}</span>` : '');
+      break;
+    case 'saving': html = `Gespeichert: <strong>${m.value}</strong>.`; break;
+    default: html = 'Menü offen …';
+  }
+  $('mh-now').innerHTML = html;
+  const showBar = m.total && (m.phase === 'select' || m.phase === 'entry' || m.phase === 'pause');
+  $('mh-barwrap').hidden = !showBar;
+  if (showBar) $('mh-bar').style.width = `${100 * (1 - m.remaining / m.total)}%`;
+  const key = m.id + '|' + m.step + '|' + m.items.map((i) => i[1]).join('|');
+  if (key !== menuKey) {
+    menuKey = key;
+    $('mh-items').innerHTML = m.items.map((it, i) =>
+      `<li class="${i + 1 === m.step ? 'cur' : ''}"><span class="n">${i + 1}</span><span class="t">${esc(it[0])}<span>${esc(it[1])}</span></span></li>`).join('');
+  }
 }
 
 function frame(ts) {
@@ -311,6 +377,7 @@ function frame(ts) {
 }
 
 // ---------- start ----------
+const MH_IDLE = $('mh-idle').innerHTML;
 const saved = store.get(eepromKey());
 boot(saved ? fromB64(saved) : null);
 markSpeed();

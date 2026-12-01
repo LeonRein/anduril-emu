@@ -81,6 +81,25 @@ h1 small { font: 500 13px var(--font-mono); color: var(--muted); margin-left: 10
 .ro .s { font: 11px var(--font-mono); color: #8d99a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 460px) { .readouts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .readouts .ro:last-child { grid-column: 1 / -1; } }
 
+/* menu assistant (inside the stage) */
+.mh { background: #141920; border: 1px solid #222a33; border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.mh-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 12px; color: #8d99a6; }
+.mh-head b { font: 600 14px var(--font-head); letter-spacing: 0.04em; color: #f1f4f7; }
+.mh-now { font-size: 15px; color: #f1f4f7; line-height: 1.4; }
+.mh-now strong { color: #ffc27a; font-weight: 600; }
+.mh-bar { height: 6px; background: #222a33; border-radius: 3px; overflow: hidden; }
+.mh-bar div { height: 100%; width: 0; background: #ffb35c; }
+.mh-items { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12.5px; }
+.mh-items li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; padding: 4px 6px; border-radius: 5px; color: #aeb8c3; }
+.mh-items li .n { font-family: var(--font-mono); color: #6f7b88; text-align: right; }
+.mh-items li .t { min-width: 0; }
+.mh-items li .t span { display: block; color: #7f8b98; font-size: 12px; }
+.mh-items li.cur { background: #3a2a18; color: #fff3e3; }
+.mh-items li.cur .n { color: #ffc27a; }
+.mh-items li.cur .t span { color: #e6cfb2; }
+.mh-idle { font-size: 12.5px; color: #8d99a6; }
+.mh-idle code { font: 12px var(--font-mono); color: #c9d1da; }
+
 /* panel */
 .panel { display: grid; gap: 12px; min-width: 0; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
@@ -139,6 +158,15 @@ details > summary { cursor: pointer; }
         <div class="ro"><div class="k">Aux RGB</div><div class="v" id="ro-aux">0.00 mA</div><div class="s" id="ro-auxdet">R 0 · G 0 · B 0</div></div>
         <div class="ro"><div class="k">Modus</div><div class="v" id="ro-state">–</div><div class="s" id="ro-level">Level –</div></div>
       </div>
+      <div class="mh" id="mh" aria-live="polite">
+        <div class="mh-idle" id="mh-idle">Kein Menü offen. Menüs gibt es im Advanced UI, zum Beispiel <code>7H</code> in der Rampe (Rampe), <code>9H</code> bei eingeschalteter Lampe (Kanäle), <code>10H</code> in der Rampe (Extras). Hier steht dann, wann du loslassen und wie oft du klicken musst.</div>
+        <div id="mh-active" hidden>
+          <div class="mh-head"><b id="mh-title">–</b><span id="mh-open"></span></div>
+          <div class="mh-now" id="mh-now"></div>
+          <div class="mh-bar" id="mh-barwrap"><div id="mh-bar"></div></div>
+          <ol class="mh-items" id="mh-items"></ol>
+        </div>
+      </div>
     </section>
 
     <div class="panel">
@@ -148,6 +176,7 @@ details > summary { cursor: pointer; }
           <dt>Modus</dt><dd><span class="state-pill" id="st-state">–</span> <span id="st-raw"></span></dd>
           <dt>Level</dt><dd id="st-level">–</dd>
           <dt>Kanal</dt><dd id="st-channel">–</dd>
+          <dt>Freigeschaltet</dt><dd id="st-enabled">–</dd>
           <dt>Laufzeit</dt><dd id="st-time">0.0 s</dd>
           <dt>Prozessor</dt><dd id="st-cpu">–</dd>
         </dl>
@@ -212,6 +241,9 @@ details > summary { cursor: pointer; }
             <tr><td>4C</td><td>Aus: Lockout · im Lockout: entsperren</td></tr>
             <tr><td>3H</td><td>Aus: Strobe-Modi (Advanced UI)</td></tr>
             <tr><td>10H</td><td>Aus: Simple UI ↔ Advanced UI</td></tr>
+            <tr><td>7H</td><td>Rampe: Rampen-Menü (Floor, Ceiling, Tempo/Stufen)</td></tr>
+            <tr><td>9H</td><td>An: Kanal-Menü (Kanäle freischalten)</td></tr>
+            <tr><td>10H</td><td>Rampe: Rampen-Extras (Memory, Turbo-Stil, Smooth Steps)</td></tr>
             <tr><td>13H</td><td>Werkseinstellungen: Taste halten und dabei „Akku raus und wieder rein“ klicken</td></tr>
           </table>
         </details>

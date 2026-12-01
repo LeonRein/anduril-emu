@@ -109,3 +109,24 @@ test('low battery: light steps down / refuses turbo', () => {
   click(b, 2); b.run(3);
   assert.ok(b.readVar('actual_level') < 110, `level ${b.readVar('actual_level')}`);
 });
+
+test('channel menu (9H): enable aux red, then 3C switches channels', async () => {
+  const { AndurilInspector } = await import('../src/anduril.js');
+  const b = boot();
+  const ins = new AndurilInspector(b);
+  click(b, 10, 1.2); b.run(2);   // advanced UI
+  click(b); b.run(1);            // on
+  assert.equal(ins.channelsEnabled(), 0b1);
+  click(b, 9, 3.4);              // 9H, hold until item 3 (aux red)
+  let m = ins.menu(b.time, false);
+  assert.equal(m.title, 'Kanal-Menü');
+  assert.equal(m.step, 3);
+  b.run(1);
+  m = ins.menu(b.time, false);
+  assert.equal(m.phase, 'entry');
+  click(b); b.run(4);            // one click = enable
+  assert.equal(ins.menu(b.time, false), null);
+  assert.equal(ins.channelsEnabled(), 0b101);
+  click(b, 3); b.run(1);
+  assert.equal(b.readVar('channel_mode'), 2);
+});

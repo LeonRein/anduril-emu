@@ -8,8 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
 <style>
-/* Layout: a dark "night" stage with the light on the left, an instrument
-   panel of readouts and controls on the right; stacks on phones. */
+/* Layout: everything needed while holding the switch is on the dark stage
+   (left), in fixed slots that don't move.  Things used between presses are
+   at the top of the right column; developer internals are collapsed below. */
 :root {
   --bg: #eef1f4;
   --panel: #ffffff;
@@ -18,7 +19,6 @@
   --line: #d5dbe2;
   --accent: #b5650d;      /* warm LED amber */
   --accent-soft: #f6e4cf;
-  --good: #2f7d4f;
   --stage: #0b0e12;       /* the stage is always night */
   --stage-fg: #c9d1da;
   --stage-edge: transparent;
@@ -31,12 +31,12 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #12161b; --panel: #1a2027; --fg: #e3e8ee; --muted: #93a0ad; --line: #2b333c;
-    --accent: #f0a04b; --accent-soft: #3a2a18; --good: #63c08a; --stage-edge: #2b333c; --err: #ff8a7a; color-scheme: dark;
+    --accent: #f0a04b; --accent-soft: #3a2a18; --stage-edge: #2b333c; --err: #ff8a7a; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #12161b; --panel: #1a2027; --fg: #e3e8ee; --muted: #93a0ad; --line: #2b333c;
-  --accent: #f0a04b; --accent-soft: #3a2a18; --good: #63c08a; --stage-edge: #2b333c; --err: #ff8a7a; color-scheme: dark;
+  --accent: #f0a04b; --accent-soft: #3a2a18; --stage-edge: #2b333c; --err: #ff8a7a; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -45,213 +45,253 @@ body {
   background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font-body);
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 20px 32px;
+  padding-block: 18px 32px;
 }
-.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
-h1 { font: 600 26px/1.1 var(--font-head); margin: 0; letter-spacing: 0.01em; }
-h1 small { font: 500 13px var(--font-mono); color: var(--muted); margin-left: 4px; letter-spacing: 0; white-space: nowrap; display: inline-block; }
-.fwline { font: 12px var(--font-mono); color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
-.main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 14px; }
 
-/* stage: what the light does */
+/* header: title, which light, firmware version */
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+h1 { font: 600 26px/1.1 var(--font-head); margin: 0; letter-spacing: 0.01em; }
+.light-pick { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.light-pick select { font: 500 13px var(--font-mono); width: auto; max-width: 100%; }
+.fwline { font: 12px var(--font-mono); color: var(--muted); margin-left: auto; overflow-wrap: anywhere; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+
+/* ---------- stage ---------- */
 .stage {
   background: var(--stage); color: var(--stage-fg); border-radius: var(--radius);
   border: 1px solid var(--stage-edge);
-  display: grid; gap: 14px; padding: 16px; position: relative; overflow: hidden; min-width: 0;
+  display: grid; gap: 14px; padding: 16px; min-width: 0;
 }
-.stage canvas { width: min(100%, 400px, 44vh); min-width: 200px; margin: 0 auto; aspect-ratio: 1 / 1; display: block; border-radius: 50%; }
-.stage-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
+.stage .err { color: #ff8a7a; background: #2a1414; border-radius: 6px; padding: 6px 10px; margin: 0; }
+.stage-top { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: start; }
+.stage canvas { width: min(100%, 330px, 42vh); min-width: 200px; aspect-ratio: 1 / 1; display: block; border-radius: 50%; margin: 0 auto; }
+.side { min-height: 280px; min-width: 0; display: grid; align-content: start; gap: 8px; }
+
+/* outputs: compact, one box per emitter */
+.out { display: grid; gap: 4px; padding: 8px 10px; background: #141920; border: 1px solid #222a33; border-radius: 8px; }
+.out .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.out .name { font-size: 12px; color: #9aa6b2; display: flex; align-items: center; gap: 6px; letter-spacing: 0.02em; }
+.out .val { font: 500 16px var(--font-mono); color: #f1f4f7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.out .track { height: 6px; background: #222a33; border-radius: 3px; overflow: hidden; }
+.out .fill { height: 100%; width: 0; border-radius: 3px; }
+.out .bars { display: grid; gap: 3px; }
+.swatch { width: 11px; height: 11px; border-radius: 3px; background: #3a4048; border: 1px solid #39424d; flex: none; }
+.btnled-line { font-size: 12px; color: #9aa6b2; padding: 0 2px; }
+.btnled-line b { font: 500 12px var(--font-mono); color: #e3e8ee; }
+
+/* menu items (in the side slot while a menu is open) */
+.mh-items { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 12.5px; }
+.mh-head { font: 600 13px var(--font-head); color: #f1f4f7; letter-spacing: 0.03em; padding: 0 2px 2px; }
+.mh-items li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; padding: 3px 6px; border-radius: 5px; color: #aeb8c3; }
+.mh-items li .n { font-family: var(--font-mono); color: #6f7b88; text-align: right; }
+.mh-items li .st { font: 11.5px var(--font-mono); color: #7f8b98; }
+.mh-items li .ex { grid-column: 2 / -1; color: #e6cfb2; font-size: 12px; }
+.mh-items li.cur { background: #3a2a18; color: #fff3e3; }
+.mh-items li.cur .n { color: #ffc27a; }
+
+/* switch row */
+.stage-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
 .switch {
-  width: 84px; height: 84px; border-radius: 50%; flex: none; cursor: pointer;
+  width: 88px; height: 88px; border-radius: 50%; cursor: pointer;
   border: 2px solid #2a313a; background: radial-gradient(circle at 50% 38%, #3a434e, #1a1f25 70%);
   box-shadow: 0 6px 0 #05070a, inset 0 0 0 6px #14181d;
   position: relative; touch-action: none; -webkit-user-select: none; user-select: none;
   transition: transform 40ms, box-shadow 40ms;
 }
 .switch::after {
-  content: ""; position: absolute; inset: 24px; border-radius: 50%;
+  content: ""; position: absolute; inset: 25px; border-radius: 50%;
   background: var(--btnled, transparent); box-shadow: 0 0 var(--btnglow, 0px) var(--btnled, transparent);
 }
 .switch.down { transform: translateY(5px); box-shadow: 0 1px 0 #05070a, inset 0 0 0 6px #14181d; }
 .switch:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-.now { display: grid; gap: 6px; min-width: 0; }
-.now-state { font-size: 15px; color: #f1f4f7; overflow-wrap: anywhere; }
+.now { display: grid; gap: 6px; min-width: 0; min-height: 104px; align-content: start; }
+.now-state { font-size: 15px; color: #f1f4f7; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; }
 .now-state b { font: 600 17px var(--font-head); letter-spacing: 0.02em; }
 .now-state .sep { color: #5c6773; margin: 0 6px; }
-.now-msg { font-size: 14px; color: #c9d1da; line-height: 1.4; min-height: 2.8em; }
+.badge { font: 500 11px var(--font-mono); color: #cfd8e1; border: 1px solid #39424d; border-radius: 4px; padding: 0 5px; margin-left: 8px; align-self: center; }
+.chip { font: 600 12px var(--font-mono); color: #1b1206; background: #ffb35c; border-radius: 4px; padding: 0 6px; margin-left: 6px; align-self: center; }
+.now-msg { font-size: 14px; color: #c9d1da; line-height: 1.4; }
 .now-msg strong { color: #ffc27a; font-weight: 600; }
 .now-msg kbd { font: 500 12px var(--font-mono); color: #e7ecf1; background: #222932; border: 1px solid #39424d; border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
 .now-msg .acts { display: block; color: #8d99a6; font-size: 12.5px; margin-top: 2px; }
 .now-msg .acts code { font: 12px var(--font-mono); color: #ffc27a; }
 .now-bar { height: 5px; background: #222a33; border-radius: 3px; overflow: hidden; }
+.now-bar.off { visibility: hidden; }
 .now-bar div { height: 100%; width: 0; background: #ffb35c; }
 
-/* outputs: one row per emitter, same layout for each */
-.outputs { display: grid; gap: 2px; background: #141920; border: 1px solid #222a33; border-radius: 8px; padding: 6px 12px; }
-.out { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; grid-template-areas: "name bar val" "name sub sub"; gap: 0 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1f262e; }
-.out:last-child { border-bottom: 0; }
-.out .name { grid-area: name; font-size: 13px; color: #c9d1da; display: flex; align-items: center; gap: 6px; }
-.out .bars { grid-area: bar; display: grid; gap: 3px; min-width: 0; }
-.out .track { height: 6px; background: #222a33; border-radius: 3px; overflow: hidden; }
-.out .fill { height: 100%; width: 0; border-radius: 3px; }
-.out .val { grid-area: val; font: 500 15px var(--font-mono); color: #f1f4f7; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.out .sub { grid-area: sub; font-size: 11.5px; color: #7f8b98; }
-.swatch { width: 12px; height: 12px; border-radius: 3px; background: #3a4048; border: 1px solid #39424d; flex: none; }
-@media (max-width: 460px) {
-  .out { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name val" "bar bar" "sub sub"; gap: 4px 10px; }
-}
-
-/* menu items (only while a menu is open) */
-.mh-items { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 13px; }
-.mh-items li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; padding: 3px 8px; border-radius: 5px; color: #aeb8c3; }
-.mh-items li .n { font-family: var(--font-mono); color: #6f7b88; text-align: right; }
-.mh-items li .st { font: 12px var(--font-mono); color: #7f8b98; }
-.mh-items li .ex { grid-column: 2 / -1; color: #e6cfb2; font-size: 12.5px; }
-.mh-items li.cur { background: #3a2a18; color: #fff3e3; }
-.mh-items li.cur .n { color: #ffc27a; }
-
-/* panel: how it is driven, and the controls */
-.col { display: grid; gap: 12px; min-width: 0; align-content: start; }
-@media (max-width: 860px) {
-  /* one column: light first, then controls, internals, log */
-  .main { display: flex; flex-direction: column; }
-  .col { display: contents; }
-  .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; }
-  .o5 { order: 5; } .o6 { order: 6; } .o7 { order: 7; }
-}
+/* ---------- cards ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
-.card h2 { font: 600 13px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.card h2 { font: 600 13px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; display: inline; }
 .card h3 { font: 600 12px var(--font-body); color: var(--muted); margin: 4px 0 0; }
+details.card > summary { cursor: pointer; }
 dl.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; }
 dl.kv dt { color: var(--muted); }
 dl.kv dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ctl { display: grid; grid-template-columns: 120px minmax(0, 1fr) 64px; gap: 10px; align-items: center; }
+.ctl { display: grid; grid-template-columns: 112px minmax(0, 1fr) 64px; gap: 10px; align-items: center; }
+.ctl.two { grid-template-columns: 112px minmax(0, 1fr); }
 .ctl label { color: var(--muted); }
 .ctl output { font: 13px var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
 input[type=range] { width: 100%; accent-color: var(--accent); }
-.btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
 button.b, label.b {
   font: 500 13px var(--font-body); color: var(--fg); background: var(--panel);
-  border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 7px; padding: 5px 11px; cursor: pointer;
 }
+button.b.small { font: 500 12px var(--font-mono); padding: 3px 8px; }
 button.b:hover, label.b:hover { border-color: var(--accent); }
 button.b[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-button.b:focus-visible, label.b:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.b:focus-visible, label.b:focus-within, button.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.link { font: 12.5px var(--font-body); color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 label.b input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 select { font: 13px var(--font-body); padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); min-width: 0; width: 100%; }
 .note { font-size: 12.5px; color: var(--muted); margin: 0; }
-.log { font: 12px/1.5 var(--font-mono); height: 180px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.log { font: 12px/1.5 var(--font-mono); height: 190px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .log li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; border-bottom: 1px dashed var(--line); padding: 2px 0; }
 .log li span:first-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .log li.btn span:last-child { color: var(--accent); }
+.log li.auto span:last-child { font-weight: 600; }
 .ref { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ref th { text-align: left; font: 600 12px var(--font-body); color: var(--muted); padding: 8px 0 2px; }
 .ref td { padding: 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .ref td:first-child { font-family: var(--font-mono); white-space: nowrap; padding-right: 12px; color: var(--accent); }
-.err { color: var(--err); font-size: 13px; margin: 0; }
-details > summary { cursor: pointer; }
+.ref .adv { font: 11px var(--font-mono); color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; margin-left: 4px; }
+
+/* ---------- narrow screens ---------- */
+@media (max-width: 860px) {
+  .main { display: flex; flex-direction: column; align-items: stretch; }
+  .col { display: contents; }
+  .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; }
+}
+@media (max-width: 600px) {
+  .stage-top { grid-template-columns: minmax(0, 1fr); }
+  .stage canvas { width: min(100%, 36vh, 300px); }
+  .side { min-height: 0; }
+  .switch { width: 96px; height: 96px; }
+  .switch::after { inset: 28px; }
+  .fwline { margin-left: 0; }
+}
 @media (prefers-reduced-motion: reduce) { .switch { transition: none; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Anduril Emulator <small id="board-name">–</small></h1>
-    <div class="fwline" id="fw-line">Loading firmware …</div>
+    <h1>Anduril Emulator</h1>
+    <div class="light-pick"><label for="board" class="note">Light</label><select id="board"></select></div>
+    <div class="fwline" id="fw-line">loading firmware …</div>
   </header>
 
   <div class="main">
     <div class="col">
       <section class="stage o1" aria-label="Flashlight">
-        <canvas id="view" width="720" height="720" aria-label="Front view of the light: main LED and aux LEDs"></canvas>
-  
+        <p class="err" id="err" hidden></p>
+        <div class="stage-top">
+          <canvas id="view" width="720" height="720" aria-label="Front view of the light: main LED and aux LEDs"></canvas>
+          <div class="side">
+            <div id="outputs" style="display:grid; gap:8px">
+              <div class="out" title="Main LED output. Bar: position on the firmware's ramp (level / 150).">
+                <div class="top"><span class="name">Main LED</span><span class="val" id="val-main">0</span></div>
+                <div class="track"><div class="fill" id="bar-main" style="background:#f3e6c8"></div></div>
+              </div>
+              <div class="out" title="Aux LEDs: drive current per color (red / green / blue). Bars: position on the aux ramp.">
+                <div class="top"><span class="name"><i class="swatch" id="aux-swatch"></i>Aux LEDs</span><span class="val" id="val-aux">off</span></div>
+                <div class="bars">
+                  <div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div>
+                  <div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div>
+                  <div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div>
+                </div>
+              </div>
+              <div class="btnled-line">Button LED <b id="val-btn">off</b></div>
+            </div>
+            <div id="menu-side" hidden>
+              <div class="mh-head" id="mh-title"></div>
+              <ol class="mh-items" id="mh-items"></ol>
+            </div>
+          </div>
+        </div>
+
         <div class="stage-row">
           <div class="switch" id="switch" role="button" tabindex="0" aria-label="Switch (press and hold)" aria-pressed="false"></div>
           <div class="now" aria-live="polite">
             <div class="now-state" id="now-state">–</div>
             <div class="now-msg" id="now-msg"></div>
-            <div class="now-bar" id="now-barwrap" hidden><div id="now-bar"></div></div>
+            <div class="now-bar off" id="now-barwrap"><div id="now-bar"></div></div>
           </div>
         </div>
-  
-        <div class="outputs">
-          <div class="out">
-            <span class="name">Main LED</span>
-            <div class="bars"><div class="track"><div class="fill" id="bar-main" style="background:#f3e6c8"></div></div></div>
-            <span class="val" id="val-main">0 lm</span>
-            <span class="sub" id="main-sub">light output · bar: position on the ramp</span>
-          </div>
-          <div class="out">
-            <span class="name"><i class="swatch" id="aux-swatch"></i>Aux LEDs</span>
-            <div class="bars">
-              <div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div>
-              <div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div>
-              <div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div>
-            </div>
-            <span class="val" id="val-aux">0 / 0 / 0 mA</span>
-            <span class="sub">drive current per color (red / green / blue) · bars: position on the aux ramp</span>
-          </div>
-          <div class="out">
-            <span class="name">Button LED</span>
-            <div class="bars"><div class="track"><div class="fill" id="bar-btn" style="background:#a9c8f5"></div></div></div>
-            <span class="val" id="val-btn">off</span>
-            <span class="sub">off / low / high</span>
-          </div>
-        </div>
-  
-        <ol class="mh-items" id="mh-items" hidden></ol>
       </section>
-  
-        <section class="card o6">
-          <h2>Events</h2>
-          <ul class="log" id="log"></ul>
-        </section>
-  
-        <section class="card o7">
-          <details>
-            <summary><h2 style="display:inline">Quick reference</h2></summary>
-            <table class="ref">
-              <tr><td>1C</td><td>On / off</td></tr>
-              <tr><td>1H</td><td>Off: lowest level · On: ramp brighter / dimmer</td></tr>
-              <tr><td>2C</td><td>Off: ceiling · On: turbo / back</td></tr>
-              <tr><td>3C</td><td>Off: battery check · On: next channel, or smooth / stepped ramp if only one channel is enabled</td></tr>
-              <tr><td>4C</td><td>Off or on: lockout · In lockout: 3C unlocks, 4C turns on</td></tr>
-              <tr><td>3H</td><td>Off: strobe modes (Advanced UI) · On, HSV channel: change the color</td></tr>
-              <tr><td>10H</td><td>Off: Simple UI ↔ Advanced UI</td></tr>
-              <tr><td>7H</td><td>Ramp: ramp config (floor, ceiling, speed / steps)</td></tr>
-              <tr><td>9H</td><td>On: channel modes (enable / disable channels)</td></tr>
-              <tr><td>10H</td><td>Ramp: ramp extras (manual memory, turbo style, smooth steps)</td></tr>
-              <tr><td>13H</td><td>Factory reset: hold the switch and click "Remove and reinsert battery"</td></tr>
-            </table>
-          </details>
-        </section>
+
+      <details class="card o4" id="ref">
+        <summary><h2>Quick reference</h2></summary>
+        <table class="ref">
+          <tr><th colspan="2">Off</th></tr>
+          <tr><td>1C</td><td>On (memorized level)</td></tr>
+          <tr><td>1H</td><td>On at the lowest level, keep holding to ramp</td></tr>
+          <tr><td>2C</td><td>On at the top level</td></tr>
+          <tr><td>3C</td><td>Battery check (blinks the voltage)</td></tr>
+          <tr><td>4C</td><td>Lockout</td></tr>
+          <tr><td>7C / 7H</td><td>Aux LEDs: next pattern / next color</td></tr>
+          <tr><td>10H</td><td>Simple UI: switch to Advanced UI · Advanced UI: Simple UI config</td></tr>
+          <tr><td>10C</td><td>Switch to Simple UI <span class="adv">Adv</span></td></tr>
+          <tr><td>3H</td><td>Strobe modes <span class="adv">Adv</span></td></tr>
+          <tr><td>9H</td><td>Misc config <span class="adv">Adv</span></td></tr>
+          <tr><td>13H</td><td>Factory reset</td></tr>
+          <tr><th colspan="2">On (ramp)</th></tr>
+          <tr><td>1C</td><td>Off</td></tr>
+          <tr><td>1H / 2H</td><td>Ramp brighter or dimmer / dimmer</td></tr>
+          <tr><td>2C</td><td>Top level / back</td></tr>
+          <tr><td>3C</td><td>Next channel, or smooth / stepped ramp if only one channel is enabled</td></tr>
+          <tr><td>4C</td><td>Lockout</td></tr>
+          <tr><td>7H</td><td>Ramp config <span class="adv">Adv</span></td></tr>
+          <tr><td>9H</td><td>Channel modes <span class="adv">Adv</span></td></tr>
+          <tr><td>10C / 10H</td><td>Save manual memory / ramp extras <span class="adv">Adv</span></td></tr>
+          <tr><td>3H</td><td>HSV channel: change the color</td></tr>
+          <tr><th colspan="2">Lockout</th></tr>
+          <tr><td>1H / 2H</td><td>Moon / low while held</td></tr>
+          <tr><td>3C</td><td>Unlock (off)</td></tr>
+          <tr><td>4C</td><td>Unlock and turn on</td></tr>
+        </table>
+      </details>
     </div>
+
     <div class="col">
       <section class="card o2">
         <h2>Battery &amp; environment</h2>
         <div class="ctl"><label for="batt">Battery voltage</label><input id="batt" type="range" min="2.7" max="4.35" step="0.01" value="4.00"><output id="batt-out" for="batt">4.00 V</output></div>
+        <div class="btns" role="group" aria-label="Battery voltage presets">
+          <button class="b small" type="button" data-v="4.20">4.20</button>
+          <button class="b small" type="button" data-v="3.70">3.70</button>
+          <button class="b small" type="button" data-v="3.30">3.30</button>
+          <button class="b small" type="button" data-v="3.00">3.00</button>
+          <button class="b small" type="button" data-v="2.80">2.80 V</button>
+        </div>
         <div class="ctl"><label for="temp">Temperature</label><input id="temp" type="range" min="-10" max="80" step="1" value="25"><output id="temp-out" for="temp">25 °C</output></div>
         <div class="btns">
           <button class="b" id="btn-power" type="button">Remove and reinsert battery</button>
-          <span class="note">Hold the switch while clicking it for a factory reset (13H).</span>
+          <button class="link" id="btn-factory" type="button">Reset saved settings</button>
         </div>
+        <p class="note" id="factory-confirm" hidden>Click "Reset saved settings" again to clear the EEPROM and restart.</p>
+        <p class="note">Factory reset like on the light: hold the switch while clicking "Remove and reinsert battery".</p>
       </section>
 
       <section class="card o3">
-        <h2>Firmware</h2>
+        <h2>Events</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+
+
+      <details class="card o5" id="dev">
+        <summary><h2>Developer: firmware, driver, emulator</h2></summary>
+        <h3>Firmware</h3>
         <dl class="kv">
           <dt>State</dt><dd id="fw-state">–</dd>
           <dt>Level</dt><dd id="fw-level">–</dd>
-          <dt>Channel</dt><dd id="fw-channel">–</dd>
           <dt>Enabled</dt><dd id="fw-enabled">–</dd>
           <dt>CPU</dt><dd id="fw-cpu">–</dd>
-          <dt>Run time</dt><dd id="fw-time">0.0 s</dd>
+          <dt>File</dt><dd id="fw-file">–</dd>
         </dl>
-      </section>
-
-      <section class="card o4">
-        <h2>Driver</h2>
         <h3 id="drv-main-title">Main LED</h3>
         <dl class="kv">
           <dt id="drv-enable-name">Regulator</dt><dd id="drv-enable">–</dd>
@@ -266,38 +306,25 @@ details > summary { cursor: pointer; }
           <dt>Green</dt><dd id="drv-aw-g">–</dd>
           <dt>Blue</dt><dd id="drv-aw-b">–</dd>
         </dl>
-      </section>
-
-      <section class="card o5">
-        <h2>Emulator</h2>
-        <div class="ctl">
-          <label for="board">Light</label>
-          <select id="board"></select>
-          <span></span>
-        </div>
+        <h3>Emulator</h3>
         <div class="btns" role="group" aria-label="Speed">
           <button class="b" data-speed="0" type="button">Pause</button>
           <button class="b" data-speed="0.25" type="button">¼×</button>
           <button class="b" data-speed="1" type="button" aria-pressed="true">Real time</button>
           <button class="b" data-speed="4" type="button">4×</button>
         </div>
-        <div class="ctl">
-          <label for="curve">aw2016 PWM curve</label>
+        <div class="ctl two">
+          <label for="curve">aw2016 PWM</label>
           <select id="curve" title="The aw2016 datasheet calls its PWM exponential, but doesn't say clearly whether that applies to fixed PWM values. The firmware assumes linear.">
             <option value="linear">linear (firmware assumes this)</option>
             <option value="exp">exponential</option>
           </select>
-          <span></span>
         </div>
         <div class="btns">
-          <button class="b" id="btn-factory" type="button">Clear settings</button>
           <label class="b">Load other firmware …<input id="file" type="file" accept=".hex,.elf,.ihex"></label>
         </div>
-        <p class="note" id="factory-confirm" hidden>Click again to clear the EEPROM and restart.</p>
-        <p class="note">Settings (EEPROM) are kept in this browser, per light. Other firmware must be built for one of these lights (<code>&amp;fireflies-lume10</code> or <code>&amp;hank-lume-x1-c</code>); the light is picked by the firmware's model number.</p>
-        <p class="err" id="err" hidden></p>
-      </section>
-
+        <p class="note">Must be built for <code>&amp;fireflies-lume10</code> or <code>&amp;hank-lume-x1-c</code>; the light is picked by its model number. Settings are kept in this browser, per light.</p>
+      </details>
     </div>
   </div>
 </div>

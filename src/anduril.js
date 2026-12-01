@@ -117,6 +117,8 @@ export class AndurilInspector {
       if (n !== undefined) this.menuSteps[name] = n;
     }
     this.chanMaskAddr = this.firstLds('channel_mode_config_save', 4);
+    // cfg.simple_ui_active: the second config byte ramp_update_config() reads
+    this.simpleUiAddr = this.nthLds('ramp_update_config', 2, 8);
     this.rampStyleAddr = this.firstLds('ramp_config_save', 12);
 
     this.last = { step: -1, entry: -1, value: -1, top: '' };
@@ -148,6 +150,29 @@ export class AndurilInspector {
       }
     }
     return undefined;
+  }
+
+  // address of the nth LDS (1-based) into cfg in a function's first words
+  nthLds(func, n, maxWords) {
+    const a = this.funcAddr.get(func);
+    const cfg = this.sym.cfg;
+    if (a === undefined || !cfg) return undefined;
+    let seen = 0;
+    for (let i = 0; i < maxWords; i++) {
+      const w = this.word(a + 2 * i);
+      if ((w & 0xfe0f) === 0x9000) {
+        const addr = this.word(a + 2 * i + 2);
+        if (addr >= cfg.addr && addr < cfg.addr + cfg.size && ++seen === n) return addr;
+        i++;
+      }
+    }
+    return undefined;
+  }
+
+  // true in Simple UI, false in Advanced UI, undefined if unknown
+  simpleUi() {
+    if (this.simpleUiAddr === undefined) return undefined;
+    return this.mcu.read(this.simpleUiAddr) !== 0;
   }
 
   read(sym, n = 1) {

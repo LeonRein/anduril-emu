@@ -57,7 +57,7 @@ explanations are built in (`src/anduril.js`).
 | aw2016 | `src/devices/aw2016.js` | I2C RGB LED driver after datasheet V1.4: registers, standby write rules, software reset, IMAX/CUR/PWM current, breathing patterns |
 | Boards | `src/boards/lume.js` | Wiring of the Lume drivers: e-switch on PD4, boost or buck enable, the three current-sense paths, DAC + Vref to light output, the Lume10's turbo FET, button LED, aw2016 on the I2C bus; the firmware's ramp tables for the bars |
 | Anduril | `src/anduril.js` | Reads Anduril's state from RAM via ELF symbols: state stack, menus, enabled channels |
-| Page | `index.html`, `app.js` | Front view of the light, switch, readouts, menu assistant, battery and temperature sliders |
+| Page | `index.html`, `app.js` | Front view of the light, switch, outputs or menu items next to the light, status and guidance next to the switch (Simple / Advanced UI, last input, decoded number blinks), battery presets, event log (including brightness changes the firmware makes by itself), quick reference, collapsed developer section |
 
 Time is kept in emulated seconds. While the MCU sleeps (most of the time, for
 Anduril), the emulator skips ahead to the next wake-up event, so it is

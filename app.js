@@ -206,11 +206,26 @@ const MAX_LM = LumeX1C.info.maxLumens;
 
 // perceived brightness 0..1 on a log scale (covers moonlight to turbo)
 const lmToB = (lm) => lm <= 0 ? 0 : Math.min(1, Math.log10(1 + lm * 1000) / Math.log10(1 + MAX_LM * 1000));
-const maToB = (ma) => ma <= 0 ? 0 : Math.min(1, Math.log10(1 + ma * 200) / Math.log10(1 + 30 * 200));
+
+// Aux LEDs: light from the three colors adds up linearly, so mix the color in
+// linear light and only then apply the eye's (log-like) brightness response.
+// Full scale per color is 30 mA times the aw2016 color balance (15:4:5 of 15),
+// so equal fractions of full scale make white.
+const AUX_FULL_MA = [30, 8, 10];  // red, green, blue
+function auxLook(mA) {
+  const u = mA.map((v, i) => Math.max(0, v) / AUX_FULL_MA[i]);
+  const top = Math.max(u[0], u[1], u[2]);
+  if (top <= 0) return null;
+  // chroma: linear ratios, encoded for the screen (sRGB-like gamma)
+  const chroma = u.map((x) => Math.pow(x / top, 1 / 2.2));
+  // perceived brightness 0..1 of the brightest color
+  const bright = Math.min(1, Math.log10(1 + top * 2000) / Math.log10(2001));
+  return { chroma, bright };
+}
 
 function drawLight(o) {
   const b = lmToB(o.mainLumens);
-  const [r, g, bl] = o.auxMilliamps.map(maToB);
+  const aux = auxLook(o.auxMilliamps);
   ctx.clearRect(0, 0, W, W);
   // background: the light also brightens the surroundings a bit
   ctx.fillStyle = '#07090c';
@@ -234,17 +249,20 @@ function drawLight(o) {
 
   // aux LEDs around the emitter
   const auxPos = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  const auxB = Math.max(r, g, bl);
-  const col = (k) => Math.round(40 + 215 * k);
   for (const [dx, dy] of auxPos) {
     const x = CX + dx * 92, y = CY + dy * 92;
     ctx.fillStyle = '#20252b'; ctx.fillRect(x - 13, y - 13, 26, 26);
-    if (auxB > 0) {
-      const c = `rgba(${col(r)},${col(g)},${col(bl)},`;
-      gr = ctx.createRadialGradient(x, y, 2, x, y, 30 + 120 * auxB);
-      gr.addColorStop(0, c + (0.35 + 0.65 * auxB) + ')'); gr.addColorStop(1, c + '0)');
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, 30 + 120 * auxB, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = `rgb(${col(r)},${col(g)},${col(bl)})`;
+    if (aux) {
+      const k = aux.bright;
+      const [cr, cg, cb] = aux.chroma.map((c) => Math.round(255 * c));
+      const c = `rgba(${cr},${cg},${cb},`;
+      const rad = 30 + 120 * k;
+      gr = ctx.createRadialGradient(x, y, 2, x, y, rad);
+      gr.addColorStop(0, c + (0.25 + 0.75 * k) + ')'); gr.addColorStop(1, c + '0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+      // the LED itself: its color, dimmed toward the unlit gray at low brightness
+      const mix = (v) => Math.round(58 + (v - 58) * (0.3 + 0.7 * k));
+      ctx.fillStyle = `rgb(${mix(cr)},${mix(cg)},${mix(cb)})`;
     } else ctx.fillStyle = '#3a4048';
     ctx.fillRect(x - 8, y - 8, 16, 16);
   }
@@ -285,8 +303,10 @@ function render(o) {
     : 'off';
   $('ro-aux').textContent = `${(r + g + bl).toFixed(2)} mA`;
   $('ro-auxdet').textContent = `R ${r.toFixed(2)} · G ${g.toFixed(2)} · B ${bl.toFixed(2)}`;
-  for (const [id, v] of [['r', r], ['g', g], ['b', bl]]) {
-    $('bar-' + id).style.width = `${maToB(v) * 100}%`;
+  // bars: linear, as a share of each color's full scale
+  for (const [i, id, v] of [[0, 'r', r], [1, 'g', g], [2, 'b', bl]]) {
+    const pct = v > 0 ? Math.max(1.5, Math.min(100, 100 * v / AUX_FULL_MA[i])) : 0;
+    $('bar-' + id).style.width = `${pct}%`;
     $('num-' + id).textContent = `${v.toFixed(3)} mA`;
   }
   const bt = o.buttonLed;

@@ -6,7 +6,7 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "embed": "node tools/embed-firmware.mjs firmware/anduril.hank-lume-x1-c.elf",
+    "embed": "node tools/embed-firmware.mjs firmware/anduril.fireflies-lume10.elf firmware/anduril.hank-lume-x1-c.elf",
     "serve": "python3 -m http.server 8000",
     "artifact": "node tools/build-artifact.mjs"
   }

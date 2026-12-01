@@ -5,8 +5,8 @@
 // firmware is doing right now; the right column shows how the LEDs are
 // driven, firmware internals, and the controls.  No value appears twice.
 
-import { LumeX1C } from './src/boards/lume-x1-c.js';
-import { defaultFirmware } from './firmware/default.js';
+import { BOARDS, LumeBoard, boardForModel } from './src/boards/lume.js';
+import { defaultFirmwares } from './firmware/default.js';
 import { AndurilInspector } from './src/anduril.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,7 +52,13 @@ const toB64 = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode
 const fromB64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 // ---------- emulator setup ----------
-let fw = { name: defaultFirmware.name, bytes: fromB64(defaultFirmware.base64) };
+// the light being emulated, and the firmware running on it
+let Board = BOARDS[0];
+const defaultFw = (B) => {
+  const d = defaultFirmwares.find((f) => f.board === B.info.id);
+  return d ? { name: d.name, bytes: fromB64(d.base64) } : null;
+};
+let fw = defaultFw(Board);
 let board = null;
 let inspector = null;
 let speed = 1;
@@ -62,10 +68,10 @@ let saveTimer = 0;
 let lastState = '';
 let lastChannel = -1;
 
-const eepromKey = () => `anduril-emu:eeprom:${fw.name}:${fw.bytes.length}`;
+const eepromKey = () => `anduril-emu:eeprom:${Board.info.id}:${fw.name}:${fw.bytes.length}`;
 
 function makeBoard(eeprom) {
-  const b = new LumeX1C(fw.bytes, {
+  const b = new Board(fw.bytes, {
     eeprom,
     battery: parseFloat($('batt').value),
     temperature: parseFloat($('temp').value),
@@ -90,6 +96,12 @@ function boot(eeprom) {
     return false;
   }
   const ver = board.versionString();
+  $('board-name').textContent = `${Board.info.name} · ${Board.info.mcu}`;
+  $('drv-main-title').textContent = `Main LED (${Board.info.driver})`;
+  $('drv-enable-name').textContent = Board.hw.enableName;
+  $('drv-fet-row-dt').hidden = $('drv-fet').hidden = !Board.hw.fet;
+  $('main-sub').textContent = `${Board.info.outputLabel} · bar: position on the ramp`;
+  $('board').value = Board.info.id;
   $('fw-line').textContent = `${fw.name} · ${board.flashUsed} bytes${ver ? ' · version ' + ver : ''}`;
   lastState = ''; lastChannel = -1;
   presses.reset();
@@ -195,6 +207,18 @@ $('btn-power').addEventListener('click', () => {
   boot(board ? board.eepromBytes() : null);
 });
 
+$('board').innerHTML = BOARDS.map((B) => `<option value="${B.info.id}">${B.info.name}</option>`).join('');
+$('board').addEventListener('change', () => {
+  const B = BOARDS.find((x) => x.info.id === $('board').value);
+  if (!B || B === Board) return;
+  advance(performance.now());
+  Board = B;
+  fw = defaultFw(B);
+  const saved = store.get(eepromKey());
+  log(`Light: ${B.info.name}`);
+  boot(saved ? fromB64(saved) : null);
+});
+
 let factoryArmed = false;
 $('btn-factory').addEventListener('click', () => {
   if (!factoryArmed) {
@@ -213,9 +237,16 @@ $('file').addEventListener('change', async () => {
   if (!f) return;
   const bytes = new Uint8Array(await f.arrayBuffer());
   const prev = fw;
+  const prevBoard = Board;
+  // pick the light by the firmware's model number, if we know it
+  try {
+    const probe = new Board(bytes);
+    const B = boardForModel(probe.versionString());
+    if (B) Board = B;
+  } catch { /* boot() reports the error */ }
   fw = { name: f.name, bytes };
   const saved = store.get(eepromKey());
-  if (!boot(saved ? fromB64(saved) : null)) { fw = prev; boot(null); }
+  if (!boot(saved ? fromB64(saved) : null)) { fw = prev; Board = prevBoard; boot(null); }
   $('file').value = '';
 });
 
@@ -235,10 +266,13 @@ function log(msg, cls) {
 const cv = $('view');
 const ctx = cv.getContext('2d');
 const W = cv.width, CX = W / 2, CY = W / 2;
-const MAX_LM = LumeX1C.info.maxLumens;
 
 // perceived brightness 0..1 on a log scale (covers moonlight to turbo)
-const lmToB = (lm) => lm <= 0 ? 0 : Math.min(1, Math.log10(1 + lm * 1000) / Math.log10(1 + MAX_LM * 1000));
+// fallback brightness scale (firmware without symbols): log of the output
+const lmToB = (v) => {
+  const max = board.outputFor(Board.hw.unitsAtMax);
+  return v <= 0 ? 0 : Math.min(1, Math.log10(1 + v / max * 3e6) / Math.log10(1 + 3e6));
+};
 
 // Aux LEDs: light from the three colors adds up linearly, so mix the color in
 // linear light and only then apply the eye's (log-like) brightness response.
@@ -257,7 +291,7 @@ function auxLook(mA) {
 }
 
 function drawLight(o) {
-  const b = lmToB(o.mainLumens);
+  const b = mainBar(o.mainOutput);
   const aux = auxLook(o.auxMilliamps);
   ctx.clearRect(0, 0, W, W);
   // background: the light also brightens the surroundings a bit
@@ -319,12 +353,15 @@ function drawLight(o) {
 }
 
 // ---------- readouts ----------
-function fmtLm(lm) {
-  if (lm <= 0) return '0 lm';
-  if (lm < 0.01) return `${lm.toFixed(4)} lm`;
-  if (lm < 1) return `${lm.toFixed(3)} lm`;
-  if (lm < 100) return `${lm.toFixed(1)} lm`;
-  return `${Math.round(lm)} lm`;
+function fmtOutput(v, fet) {
+  if (fet) return 'FET turbo';
+  const u = Board.info.unit === '%' ? ' %' : ' lm';
+  if (v <= 0) return '0' + u;
+  if (v < 0.001) return `${v.toPrecision(2)}${u}`;
+  if (v < 0.01) return `${v.toFixed(4)}${u}`;
+  if (v < 1) return `${v.toFixed(3)}${u}`;
+  if (v < 100) return `${v.toFixed(1)}${u}`;
+  return `${Math.round(v)}${u}`;
 }
 const fmtMa = (v) => v <= 0 ? '0' : v < 0.1 ? v.toFixed(3) : v < 10 ? v.toFixed(2) : v.toFixed(1);
 // the same perceived-brightness scale for every bar on the stage
@@ -334,18 +371,19 @@ const AUX_UNITS_MAX = 1530;  // aw2016 units at full scale (30 mA, PWM 255)
 function mainBar(lm) {
   const t = board.rampTables().main;
   if (!t) return lmToB(lm);
-  return Math.min(1, LumeX1C.rampPosition(t, lm) / 150);
+  return Math.min(1, LumeBoard.rampPosition(t, lm) / 150);
 }
 function auxBar(ma, i) {
   const t = board.rampTables().aux;
   const u = ma / AUX_FULL_MA[i];
   if (!t) return Math.min(1, u);
-  return Math.min(1, LumeX1C.rampPosition(t, u * AUX_UNITS_MAX) / 150);
+  return Math.min(1, LumeBoard.rampPosition(t, u * AUX_UNITS_MAX) / 150);
 }
 
 function renderOutputs(o) {
-  $('val-main').textContent = fmtLm(o.mainLumens);
-  $('bar-main').style.width = `${mainBar(o.mainLumens) * 100}%`;
+  const fetOn = o.mainInfo.fet && o.mainNow > 0;
+  $('val-main').textContent = fmtOutput(o.mainOutput, fetOn);
+  $('bar-main').style.width = `${mainBar(o.mainOutput) * 100}%`;
   const [r, g, bl] = o.auxMilliamps;
   $('val-aux').textContent = `${fmtMa(r)} / ${fmtMa(g)} / ${fmtMa(bl)} mA`;
   [r, g, bl].forEach((v, i) => { $('bar-' + 'rgb'[i]).style.width = `${auxBar(v, i) * 100}%`; });
@@ -361,7 +399,8 @@ function renderOutputs(o) {
 
 function renderDriver(o) {
   const mi = o.mainInfo;
-  $('drv-boost').textContent = mi.boost ? 'on' : 'off';
+  $('drv-enable').textContent = mi.enabled ? 'on' : 'off';
+  $('drv-fet').textContent = mi.fet ? 'on (direct drive, unregulated)' : 'off';
   $('drv-path').textContent = PATH_NAMES[mi.path];
   const vref = mi.vref / 1000;
   $('drv-dac').textContent = `${mi.dac} / 1023 of Vref ${vref.toFixed(vref === 2.5 ? 1 : 3)} V = ${(mi.dac / 1023 * mi.vref).toFixed(1)} mV`;

@@ -10,9 +10,14 @@ There is no re-implementation of Anduril's UI here. The emulator loads the
 instruction by instruction, with models of the microcontroller's peripherals
 and of the circuit board around it.
 
-Supported hardware (for now):
+Supported hardware (for now), both with an AVR32DD20 and an aw2016 RGB aux chip:
 
-- `&hank-lume-x1-c` (Emisar/Noctigon Lume-X1-C, AVR32DD20, aw2016 RGB aux)
+- `&fireflies-lume10` (model 0453): FireFlies lights with the Lume10 buck + FET
+  driver, such as the E12 Eclipse with the Lume10 upgrade. The default.
+- `&hank-lume-x1-c` (model 0283): Emisar / Noctigon Lume-X1-C boost driver.
+
+The light can be chosen on the page; uploaded firmware picks the light by its
+model number.
 
 ## Use it
 
@@ -50,7 +55,7 @@ explanations are built in (`src/anduril.js`).
 | Loader | `src/avr/loader.js` | Intel HEX and ELF, including symbols (for the debug view) |
 | MCU | `src/mcu/avrdd.js` | AVR32DD20 memory map and peripherals: PORT/VPORT with pin-change interrupts, RTC/PIT, CLKCTRL (clock speed and prescaler), SLPCTRL, ADC0 (VDD/10 and temperature), VREF, DAC0, TWI host, NVMCTRL/EEPROM, RSTCTRL, WDT, SIGROW |
 | aw2016 | `src/devices/aw2016.js` | I2C RGB LED driver after datasheet V1.4: registers, standby write rules, software reset, IMAX/CUR/PWM current, breathing patterns |
-| Board | `src/boards/lume-x1-c.js` | Wiring of the Lume-X1-C: e-switch on PD4, boost enable, the three current-sense paths, DAC + Vref to lumens, button LED, aw2016 on the I2C bus |
+| Boards | `src/boards/lume.js` | Wiring of the Lume drivers: e-switch on PD4, boost or buck enable, the three current-sense paths, DAC + Vref to light output, the Lume10's turbo FET, button LED, aw2016 on the I2C bus; the firmware's ramp tables for the bars |
 | Anduril | `src/anduril.js` | Reads Anduril's state from RAM via ELF symbols: state stack, menus, enabled channels |
 | Page | `index.html`, `app.js` | Front view of the light, switch, readouts, menu assistant, battery and temperature sliders |
 
@@ -67,8 +72,11 @@ much faster than real time and the page can run in real time easily.
   datasheets for the features Anduril uses; anything else in the I/O space
   just stores values.
 - Approximated:
-  - Main LED lumens come from the DAC voltage and the current-sense path,
-    scaled with the gains implied by the ramp tables (`dac-scale.py`).
+  - Main LED output comes from the DAC voltage and the current-sense path,
+    scaled with the gains implied by the ramp tables (`dac-scale.py`). The
+    Lume-X1-C shows lumens (its ramp tables are made for 3000 lm). The
+    Lume10 shows % of the highest regulated level, since its lumens depend
+    on the light it is in; its FET turbo is shown as "FET turbo".
   - The aw2016 datasheet calls its PWM "exponential" but doesn't say whether
     that applies to fixed PWM values. The page can switch between a linear and
     an exponential curve.
@@ -83,21 +91,23 @@ npm test
 
 - `test/cpu.test.mjs` runs `test/cputest/alu.c`, compiled for the AVR32DD20
   with `-Os` and `-O2`, and compares its results with a native build.
-- `test/firmware.test.mjs` runs the real Anduril firmware and checks
+- `test/firmware.test.mjs` runs the real Anduril firmware for both lights and checks
   booting, on/off, ramping, turbo, battery check digits, lockout, saving
   settings across a battery change, low-voltage behavior, and enabling a
-  channel through the 9H menu.
+  channel through the 9H menu, and the Lume10's FET turbo and smooth gear changes.
 
 ## Updating the default firmware
 
-Build Anduril (`./make hank-lume-x1-c`), then:
+Build Anduril (`./make fireflies-lume10`, `./make hank-lume-x1-c`), strip the
+debug info from each `ui/anduril/anduril.elf`, then embed:
 
 ```
-avr-strip --strip-debug -o firmware/anduril.hank-lume-x1-c.elf ../anduril/ui/anduril/anduril.elf
+avr-strip --strip-debug -o firmware/anduril.fireflies-lume10.elf ../anduril/ui/anduril/anduril.elf
 npm run embed
 ```
 
-`--strip-debug` keeps the symbol table, which the debug view uses.
+`--strip-debug` keeps the symbol table, which the debug view, the menu
+assistant and the bars use. The file name tells which light it is for.
 
 ## License
 

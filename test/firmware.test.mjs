@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LumeX1C } from '../src/boards/lume-x1-c.js';
+import { LumeX1C, Lume10 } from '../src/boards/lume.js';
 
 const FW = readFileSync(new URL('../firmware/anduril.hank-lume-x1-c.elf', import.meta.url));
 
@@ -140,4 +140,47 @@ test('ramp tables from the firmware map output back to ramp levels', () => {
   const pos = LumeX1C.rampPosition(main, b.takeOutputs().mainNow);
   assert.ok(Math.abs(pos - 50) < 0.5, `level 50 -> position ${pos}`);
   assert.equal(aux[150], 1530);
+});
+
+// ---- FireFlies Lume10 (E12 Eclipse etc.) ----
+const FW10 = readFileSync(new URL('../firmware/anduril.fireflies-lume10.elf', import.meta.url));
+function boot10(opts) {
+  const b = new Lume10(FW10, opts);
+  b.run(6);
+  b.takeOutputs();
+  return b;
+}
+
+test('lume10: boots, 1C on at level 70 on the buck path 3, button LED lit', () => {
+  const b = boot10();
+  assert.match(b.versionString(), /^0453/);
+  assert.equal(b.stateName(), 'off_state');
+  click(b); b.run(1);
+  assert.equal(b.readVar('actual_level'), 70);
+  const o = b.takeOutputs();
+  assert.ok(o.mainNow > 1 && o.mainNow < 10, `output ${o.mainNow} %`);
+  assert.equal(o.mainInfo.path, 3);
+  assert.equal(o.mainInfo.enabled, true);
+  assert.equal(o.mainInfo.fet, false);
+});
+
+test('lume10: turbo (level 150) uses only the FET, buck off', () => {
+  const b = boot10();
+  click(b, 10, 1.2); b.run(2);     // advanced UI
+  click(b, 2); b.run(1);           // ceiling
+  assert.equal(b.readVar('actual_level'), 130);
+  click(b, 2); b.run(1);           // turbo
+  assert.equal(b.readVar('actual_level'), 150);
+  const o = b.takeOutputs();
+  assert.equal(o.mainInfo.fet, true);
+  assert.equal(o.mainInfo.enabled, false);
+});
+
+test('lume10: ramp is smooth across the current-sense paths', () => {
+  const b = boot10();
+  const { main } = b.rampTables();
+  for (let lvl = 7; lvl <= 149; lvl++) {
+    const r = main[lvl] / main[lvl - 1];
+    assert.ok(r > 1 && r < 1.3, `step ${lvl - 1} -> ${lvl}: x${r.toFixed(3)}`);
+  }
 });

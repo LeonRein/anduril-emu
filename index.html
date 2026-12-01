@@ -150,7 +150,7 @@ details > summary { cursor: pointer; }
 <body>
 <div class="wrap">
   <header>
-    <h1>Anduril Emulator <small id="board-name">Lume-X1-C · AVR32DD20</small></h1>
+    <h1>Anduril Emulator <small id="board-name">–</small></h1>
     <div class="fwline" id="fw-line">Loading firmware …</div>
   </header>
 
@@ -172,7 +172,7 @@ details > summary { cursor: pointer; }
           <span class="name">Main LED</span>
           <div class="bars"><div class="track"><div class="fill" id="bar-main" style="background:#f3e6c8"></div></div></div>
           <span class="val" id="val-main">0 lm</span>
-          <span class="sub">light output · bar: position on the ramp</span>
+          <span class="sub" id="main-sub">light output · bar: position on the ramp</span>
         </div>
         <div class="out">
           <span class="name"><i class="swatch" id="aux-swatch"></i>Aux LEDs</span>
@@ -220,9 +220,10 @@ details > summary { cursor: pointer; }
 
       <section class="card">
         <h2>Driver</h2>
-        <h3>Main LED (boost driver)</h3>
+        <h3 id="drv-main-title">Main LED</h3>
         <dl class="kv">
-          <dt>Boost</dt><dd id="drv-boost">–</dd>
+          <dt id="drv-enable-name">Regulator</dt><dd id="drv-enable">–</dd>
+          <dt id="drv-fet-row-dt">FET</dt><dd id="drv-fet">–</dd>
           <dt>Sense path</dt><dd id="drv-path">–</dd>
           <dt>DAC</dt><dd id="drv-dac">–</dd>
         </dl>
@@ -237,6 +238,11 @@ details > summary { cursor: pointer; }
 
       <section class="card">
         <h2>Emulator</h2>
+        <div class="ctl">
+          <label for="board">Light</label>
+          <select id="board"></select>
+          <span></span>
+        </div>
         <div class="btns" role="group" aria-label="Speed">
           <button class="b" data-speed="0" type="button">Pause</button>
           <button class="b" data-speed="0.25" type="button">¼×</button>
@@ -256,7 +262,7 @@ details > summary { cursor: pointer; }
           <label class="b">Load other firmware …<input id="file" type="file" accept=".hex,.elf,.ihex"></label>
         </div>
         <p class="note" id="factory-confirm" hidden>Click again to clear the EEPROM and restart.</p>
-        <p class="note">Settings (EEPROM) are kept in this browser. Other firmware must be built for <code>&amp;hank-lume-x1-c</code>.</p>
+        <p class="note">Settings (EEPROM) are kept in this browser, per light. Other firmware must be built for one of these lights (<code>&amp;fireflies-lume10</code> or <code>&amp;hank-lume-x1-c</code>); the light is picked by the firmware's model number.</p>
         <p class="err" id="err" hidden></p>
       </section>
 

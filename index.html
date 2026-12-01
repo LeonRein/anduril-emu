@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anduril Emulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<style>
+/* Layout: a dark "night" stage with the light on the left, an instrument
+   panel of readouts and controls on the right; stacks on phones. */
+:root {
+  --bg: #eef1f4;
+  --panel: #ffffff;
+  --fg: #1b2129;
+  --muted: #5c6773;
+  --line: #d5dbe2;
+  --accent: #b5650d;      /* warm LED amber */
+  --accent-soft: #f6e4cf;
+  --good: #2f7d4f;
+  --stage: #0b0e12;       /* the stage is always night */
+  --stage-fg: #c9d1da;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161b; --panel: #1a2027; --fg: #e3e8ee; --muted: #93a0ad; --line: #2b333c;
+    --accent: #f0a04b; --accent-soft: #3a2a18; --good: #63c08a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161b; --panel: #1a2027; --fg: #e3e8ee; --muted: #93a0ad; --line: #2b333c;
+  --accent: #f0a04b; --accent-soft: #3a2a18; --good: #63c08a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg); font: 14px/1.45 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 32px;
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+h1 { font: 600 26px/1.1 var(--font-head); margin: 0; letter-spacing: 0.01em; }
+h1 small { font: 500 13px var(--font-mono); color: var(--muted); margin-left: 10px; letter-spacing: 0; }
+.fwline { font: 12px var(--font-mono); color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+
+/* stage */
+.stage {
+  background: var(--stage); color: var(--stage-fg); border-radius: var(--radius);
+  display: grid; gap: 14px; padding: 18px; position: relative; overflow: hidden;
+}
+.stage canvas { width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 1 / 1; display: block; border-radius: 50%; }
+.stage-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.switch {
+  width: 92px; height: 92px; border-radius: 50%; flex: none; cursor: pointer;
+  border: 2px solid #2a313a; background: radial-gradient(circle at 50% 38%, #3a434e, #1a1f25 70%);
+  box-shadow: 0 6px 0 #05070a, inset 0 0 0 6px #14181d;
+  position: relative; touch-action: none; -webkit-user-select: none; user-select: none;
+  transition: transform 40ms, box-shadow 40ms;
+}
+.switch::after {
+  content: ""; position: absolute; inset: 26px; border-radius: 50%;
+  background: var(--btnled, transparent); box-shadow: 0 0 var(--btnglow, 0px) var(--btnled, transparent);
+}
+.switch.down { transform: translateY(5px); box-shadow: 0 1px 0 #05070a, inset 0 0 0 6px #14181d; }
+.switch:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.hint { font-size: 13px; color: #8d99a6; min-width: 0; }
+.hint kbd { font: 500 12px var(--font-mono); color: #e7ecf1; background: #222932; border: 1px solid #39424d; border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; }
+.readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ro { background: #141920; border: 1px solid #222a33; border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.ro .k { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #7f8b98; }
+.ro .v { font: 500 20px var(--font-mono); color: #f1f4f7; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ro .s { font: 11px var(--font-mono); color: #8d99a6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 460px) { .readouts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .readouts .ro:last-child { grid-column: 1 / -1; } }
+
+/* panel */
+.panel { display: grid; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.card h2 { font: 600 13px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+dl.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.state-pill { display: inline-block; font: 500 13px var(--font-body); background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 1px 10px; }
+.bars { display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: 54px minmax(0, 1fr) 82px; gap: 10px; align-items: center; font-size: 13px; }
+.bar .track { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.bar .fill { height: 100%; width: 0; border-radius: 4px; }
+.bar .num { font: 12px var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+.ctl { display: grid; grid-template-columns: 110px minmax(0, 1fr) 70px; gap: 10px; align-items: center; }
+.ctl label { color: var(--muted); }
+.ctl output { font: 13px var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+button.b, label.b {
+  font: 500 13px var(--font-body); color: var(--fg); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; cursor: pointer;
+}
+button.b:hover, label.b:hover { border-color: var(--accent); }
+button.b[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+button.b:focus-visible, label.b:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+label.b input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+select { font: 13px var(--font-body); padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); max-width: 100%; }
+.note { font-size: 12.5px; color: var(--muted); margin: 0; }
+.log { font: 12px/1.5 var(--font-mono); max-height: 170px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.log li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; border-bottom: 1px dashed var(--line); padding: 2px 0; }
+.log li span:first-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.ref { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ref td { padding: 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ref td:first-child { font-family: var(--font-mono); white-space: nowrap; padding-right: 12px; color: var(--accent); }
+.err { color: #c0392b; font-size: 13px; }
+details > summary { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .switch { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Anduril Emulator <small id="board-name">Lume-X1-C · AVR32DD20</small></h1>
+    <div class="fwline" id="fw-line">Firmware wird geladen …</div>
+  </header>
+
+  <div class="main">
+    <section class="stage" aria-label="Lampe">
+      <canvas id="view" width="720" height="720" aria-label="Vorderansicht der Lampe: Haupt-LED und Aux-LEDs"></canvas>
+      <div class="stage-row">
+        <div class="switch" id="switch" role="button" tabindex="0" aria-label="Schalter (gedrückt halten)" aria-pressed="false"></div>
+        <div class="hint">Schalter: <kbd>Enter</kbd> oder <kbd>Leertaste</kbd> drücken und halten, oder mit Maus / Finger auf den Knopf.<br>Die Firmware läuft Befehl für Befehl, wie auf dem echten Mikrocontroller.</div>
+      </div>
+      <div class="readouts">
+        <div class="ro"><div class="k">Haupt-LED</div><div class="v" id="ro-lm">0 lm</div><div class="s" id="ro-path">aus</div></div>
+        <div class="ro"><div class="k">Aux RGB</div><div class="v" id="ro-aux">0.00 mA</div><div class="s" id="ro-auxdet">R 0 · G 0 · B 0</div></div>
+        <div class="ro"><div class="k">Modus</div><div class="v" id="ro-state">–</div><div class="s" id="ro-level">Level –</div></div>
+      </div>
+    </section>
+
+    <div class="panel">
+      <section class="card">
+        <h2>Zustand</h2>
+        <dl class="kv">
+          <dt>Modus</dt><dd><span class="state-pill" id="st-state">–</span> <span id="st-raw"></span></dd>
+          <dt>Level</dt><dd id="st-level">–</dd>
+          <dt>Kanal</dt><dd id="st-channel">–</dd>
+          <dt>Laufzeit</dt><dd id="st-time">0.0 s</dd>
+          <dt>Prozessor</dt><dd id="st-cpu">–</dd>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Aux-LEDs (aw2016)</h2>
+        <div class="bars">
+          <div class="bar"><span>Rot</span><div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div><span class="num" id="num-r">0.000 mA</span></div>
+          <div class="bar"><span>Grün</span><div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div><span class="num" id="num-g">0.000 mA</span></div>
+          <div class="bar"><span>Blau</span><div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div><span class="num" id="num-b">0.000 mA</span></div>
+          <div class="bar"><span>Taster</span><div class="track"><div class="fill" id="bar-btn" style="background:#8e9aa6"></div></div><span class="num" id="num-btn">aus</span></div>
+        </div>
+        <div class="ctl">
+          <label for="curve">PWM-Kennlinie</label>
+          <select id="curve">
+            <option value="linear">linear (Annahme der Firmware)</option>
+            <option value="exp">exponentiell (laut Datenblatt?)</option>
+          </select>
+          <span></span>
+        </div>
+        <p class="note">Das Datenblatt nennt die PWM „exponentiell“, sagt aber nicht eindeutig, ob das für feste PWM-Werte gilt. Mit der Umschaltung lässt sich vergleichen, wie die Aux-Rampe in beiden Fällen aussähe.</p>
+      </section>
+
+      <section class="card">
+        <h2>Umgebung</h2>
+        <div class="ctl"><label for="batt">Akkuspannung</label><input id="batt" type="range" min="2.7" max="4.35" step="0.01" value="4.00"><output id="batt-out" for="batt">4.00 V</output></div>
+        <div class="ctl"><label for="temp">Temperatur</label><input id="temp" type="range" min="-10" max="80" step="1" value="25"><output id="temp-out" for="temp">25 °C</output></div>
+      </section>
+
+      <section class="card">
+        <h2>Simulation</h2>
+        <div class="btns" role="group" aria-label="Geschwindigkeit">
+          <button class="b" data-speed="0" type="button">Pause</button>
+          <button class="b" data-speed="0.25" type="button">¼×</button>
+          <button class="b" data-speed="1" type="button" aria-pressed="true">Echtzeit</button>
+          <button class="b" data-speed="4" type="button">4×</button>
+        </div>
+        <div class="btns">
+          <button class="b" id="btn-power" type="button">Akku raus und wieder rein</button>
+          <button class="b" id="btn-factory" type="button">Einstellungen löschen</button>
+          <label class="b">Andere Firmware laden …<input id="file" type="file" accept=".hex,.elf,.ihex"></label>
+        </div>
+        <p class="note" id="factory-confirm" hidden>Noch einmal klicken, um das EEPROM zu löschen und neu zu starten.</p>
+        <p class="note">Einstellungen (EEPROM) bleiben in diesem Browser gespeichert, wie in der echten Lampe nach einem Akkuwechsel. Eigene Firmware muss für <code>&amp;hank-lume-x1-c</code> gebaut sein; nur diese Hardware ist nachgebildet.</p>
+        <p class="err" id="err" hidden></p>
+      </section>
+
+      <section class="card">
+        <h2>Ereignisse</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+
+      <section class="card">
+        <details>
+          <summary><h2 style="display:inline">Kurzreferenz</h2></summary>
+          <table class="ref">
+            <tr><td>1C</td><td>Ein / Aus</td></tr>
+            <tr><td>1H</td><td>Aus: niedrigste Stufe · An: heller / dunkler rampen</td></tr>
+            <tr><td>2C</td><td>Aus: Ceiling · An: Turbo / zurück</td></tr>
+            <tr><td>3C</td><td>Aus: Batteriecheck · An: nächster Kanal (Advanced UI)</td></tr>
+            <tr><td>4C</td><td>Aus: Lockout · im Lockout: entsperren</td></tr>
+            <tr><td>3H</td><td>Aus: Strobe-Modi (Advanced UI)</td></tr>
+            <tr><td>10H</td><td>Aus: Simple UI ↔ Advanced UI</td></tr>
+            <tr><td>13H</td><td>Werkseinstellungen: Taste halten und dabei „Akku raus und wieder rein“ klicken</td></tr>
+          </table>
+        </details>
+      </section>
+    </div>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

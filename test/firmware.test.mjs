@@ -1,0 +1,111 @@
+// Behavior tests: run the real Anduril firmware for &hank-lume-x1-c
+// usage: node --test test/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { LumeX1C } from '../src/boards/lume-x1-c.js';
+
+const FW = readFileSync(new URL('../firmware/anduril.hank-lume-x1-c.elf', import.meta.url));
+
+function boot(opts) {
+  const b = new LumeX1C(FW, opts);
+  b.run(6);  // boot blink + voltage display, then standby
+  b.takeOutputs();
+  return b;
+}
+function click(b, n = 1, holdLast = 0) {
+  for (let i = 0; i < n; i++) {
+    b.setButton(true);
+    b.run(i === n - 1 && holdLast ? holdLast : 0.05);
+    b.setButton(false);
+    if (i < n - 1) b.run(0.08);
+  }
+}
+const lm = (b) => b.takeOutputs().mainNow;
+
+test('boots, blinks once, shows battery color, then sleeps', () => {
+  const b = new LumeX1C(FW);
+  b.run(0.1);
+  const o = b.takeOutputs();
+  assert.ok(o.mainPeak > 0.5, 'power-on blink');
+  b.run(1.5);
+  const aux = b.takeOutputs().auxMilliamps;
+  assert.ok(aux[2] > 0.3 && aux[0] < 0.05, `4.0 V shows blue-ish, got ${aux}`);
+  b.run(5);
+  assert.equal(b.stateName(), 'off_state');
+  assert.ok(b.mcu.cpu.sleeping);
+});
+
+test('1C turns on at the memorized level, 1C turns off', () => {
+  const b = boot();
+  click(b); b.run(0.8);
+  assert.equal(b.stateName(), 'steady_state');
+  assert.equal(b.readVar('actual_level'), 50);
+  assert.ok(lm(b) > 10);
+  click(b); b.run(1.5);
+  assert.equal(b.readVar('actual_level'), 0);
+  assert.equal(lm(b), 0);
+});
+
+test('hold ramps up, 2C goes to the (simple UI) ceiling and back', () => {
+  const b = boot();
+  click(b); b.run(0.8);
+  b.setButton(true); b.run(0.8); b.setButton(false); b.run(0.5);
+  const lvl = b.readVar('actual_level');
+  assert.ok(lvl > 60 && lvl < 110, `ramped to ${lvl}`);
+  click(b, 2); b.run(0.8);
+  assert.equal(b.readVar('actual_level'), 110);
+  click(b, 2); b.run(0.8);
+  assert.equal(b.readVar('actual_level'), lvl);
+});
+
+test('3C from off: battery check blinks the voltage digits', () => {
+  // (3.70 V would read as 3.6999 and blink "3.69", like on real hardware)
+  const b = boot({ battery: 3.72 });
+  click(b, 3);
+  // record blink start times, then group them into digits
+  const starts = [];
+  let on = false;
+  for (let i = 0; i < 1100; i++) {
+    b.run(0.01);
+    const o = b.takeOutputs();
+    const now = o.mainNow > 0;
+    if (now && !on) starts.push(o.time);
+    on = now;
+    if (i === 100) assert.equal(b.stateName(), 'battcheck_state');
+  }
+  assert.equal(b.readVar('voltage'), 186, '3.72 V = 186 (voltage * 50)');
+  const digits = [];
+  let n = 0;
+  for (let i = 1; i < starts.length; i++) {  // the first blink is the "start" blink
+    n++;
+    if (i === starts.length - 1 || starts[i + 1] - starts[i] > 0.7) { digits.push(n); n = 0; }
+  }
+  assert.deepEqual(digits.slice(0, 2), [3, 7]);  // "3.7" (then "2")
+});
+
+test('4C locks, moon in lockout on hold, 4C unlocks', () => {
+  const b = boot();
+  click(b, 4); b.run(6);  // (lockout shows the voltage first)
+  assert.equal(b.stateName(), 'lockout_state');
+  b.setButton(true); b.run(0.3);
+  const moon = b.takeOutputs().mainNow;
+  b.setButton(false); b.run(0.5);
+  assert.ok(moon > 0 && moon < 5, `lockout moon ${moon} lm`);
+  click(b, 4); b.run(1);
+  assert.equal(b.stateName(), 'steady_state');
+});
+
+test('10H toggles Advanced UI, which survives a battery change', () => {
+  const b = boot();
+  click(b, 10, 1.2); b.run(2);
+  const b2 = boot({ eeprom: b.eepromBytes() });
+  click(b2, 2); b2.run(0.8);
+  assert.equal(b2.readVar('actual_level'), 130, 'advanced UI ceiling');
+});
+
+test('low battery: light steps down / refuses turbo', () => {
+  const b = boot({ battery: 2.75 });
+  click(b, 2); b.run(3);
+  assert.ok(b.readVar('actual_level') < 110, `level ${b.readVar('actual_level')}`);
+});

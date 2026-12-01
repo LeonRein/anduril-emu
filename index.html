@@ -113,7 +113,14 @@ h1 small { font: 500 13px var(--font-mono); color: var(--muted); margin-left: 4p
 .mh-items li.cur .n { color: #ffc27a; }
 
 /* panel: how it is driven, and the controls */
-.panel { display: grid; gap: 12px; min-width: 0; }
+.col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+@media (max-width: 860px) {
+  /* one column: light first, then controls, internals, log */
+  .main { display: flex; flex-direction: column; }
+  .col { display: contents; }
+  .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; }
+  .o5 { order: 5; } .o6 { order: 6; } .o7 { order: 7; }
+}
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
 .card h2 { font: 600 13px var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .card h3 { font: 600 12px var(--font-body); color: var(--muted); margin: 4px 0 0; }
@@ -155,48 +162,73 @@ details > summary { cursor: pointer; }
   </header>
 
   <div class="main">
-    <section class="stage" aria-label="Flashlight">
-      <canvas id="view" width="720" height="720" aria-label="Front view of the light: main LED and aux LEDs"></canvas>
-
-      <div class="stage-row">
-        <div class="switch" id="switch" role="button" tabindex="0" aria-label="Switch (press and hold)" aria-pressed="false"></div>
-        <div class="now" aria-live="polite">
-          <div class="now-state" id="now-state">–</div>
-          <div class="now-msg" id="now-msg"></div>
-          <div class="now-bar" id="now-barwrap" hidden><div id="now-bar"></div></div>
-        </div>
-      </div>
-
-      <div class="outputs">
-        <div class="out">
-          <span class="name">Main LED</span>
-          <div class="bars"><div class="track"><div class="fill" id="bar-main" style="background:#f3e6c8"></div></div></div>
-          <span class="val" id="val-main">0 lm</span>
-          <span class="sub" id="main-sub">light output · bar: position on the ramp</span>
-        </div>
-        <div class="out">
-          <span class="name"><i class="swatch" id="aux-swatch"></i>Aux LEDs</span>
-          <div class="bars">
-            <div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div>
-            <div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div>
-            <div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div>
+    <div class="col">
+      <section class="stage o1" aria-label="Flashlight">
+        <canvas id="view" width="720" height="720" aria-label="Front view of the light: main LED and aux LEDs"></canvas>
+  
+        <div class="stage-row">
+          <div class="switch" id="switch" role="button" tabindex="0" aria-label="Switch (press and hold)" aria-pressed="false"></div>
+          <div class="now" aria-live="polite">
+            <div class="now-state" id="now-state">–</div>
+            <div class="now-msg" id="now-msg"></div>
+            <div class="now-bar" id="now-barwrap" hidden><div id="now-bar"></div></div>
           </div>
-          <span class="val" id="val-aux">0 / 0 / 0 mA</span>
-          <span class="sub">drive current per color (red / green / blue) · bars: position on the aux ramp</span>
         </div>
-        <div class="out">
-          <span class="name">Button LED</span>
-          <div class="bars"><div class="track"><div class="fill" id="bar-btn" style="background:#a9c8f5"></div></div></div>
-          <span class="val" id="val-btn">off</span>
-          <span class="sub">off / low / high</span>
+  
+        <div class="outputs">
+          <div class="out">
+            <span class="name">Main LED</span>
+            <div class="bars"><div class="track"><div class="fill" id="bar-main" style="background:#f3e6c8"></div></div></div>
+            <span class="val" id="val-main">0 lm</span>
+            <span class="sub" id="main-sub">light output · bar: position on the ramp</span>
+          </div>
+          <div class="out">
+            <span class="name"><i class="swatch" id="aux-swatch"></i>Aux LEDs</span>
+            <div class="bars">
+              <div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div>
+              <div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div>
+              <div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div>
+            </div>
+            <span class="val" id="val-aux">0 / 0 / 0 mA</span>
+            <span class="sub">drive current per color (red / green / blue) · bars: position on the aux ramp</span>
+          </div>
+          <div class="out">
+            <span class="name">Button LED</span>
+            <div class="bars"><div class="track"><div class="fill" id="bar-btn" style="background:#a9c8f5"></div></div></div>
+            <span class="val" id="val-btn">off</span>
+            <span class="sub">off / low / high</span>
+          </div>
         </div>
-      </div>
-
-      <ol class="mh-items" id="mh-items" hidden></ol>
-    </section>
-
-    <div class="panel">
-      <section class="card">
+  
+        <ol class="mh-items" id="mh-items" hidden></ol>
+      </section>
+  
+        <section class="card o6">
+          <h2>Events</h2>
+          <ul class="log" id="log"></ul>
+        </section>
+  
+        <section class="card o7">
+          <details>
+            <summary><h2 style="display:inline">Quick reference</h2></summary>
+            <table class="ref">
+              <tr><td>1C</td><td>On / off</td></tr>
+              <tr><td>1H</td><td>Off: lowest level · On: ramp brighter / dimmer</td></tr>
+              <tr><td>2C</td><td>Off: ceiling · On: turbo / back</td></tr>
+              <tr><td>3C</td><td>Off: battery check · On: next channel, or smooth / stepped ramp if only one channel is enabled</td></tr>
+              <tr><td>4C</td><td>Off or on: lockout · In lockout: 3C unlocks, 4C turns on</td></tr>
+              <tr><td>3H</td><td>Off: strobe modes (Advanced UI) · On, HSV channel: change the color</td></tr>
+              <tr><td>10H</td><td>Off: Simple UI ↔ Advanced UI</td></tr>
+              <tr><td>7H</td><td>Ramp: ramp config (floor, ceiling, speed / steps)</td></tr>
+              <tr><td>9H</td><td>On: channel modes (enable / disable channels)</td></tr>
+              <tr><td>10H</td><td>Ramp: ramp extras (manual memory, turbo style, smooth steps)</td></tr>
+              <tr><td>13H</td><td>Factory reset: hold the switch and click "Remove and reinsert battery"</td></tr>
+            </table>
+          </details>
+        </section>
+    </div>
+    <div class="col">
+      <section class="card o2">
         <h2>Battery &amp; environment</h2>
         <div class="ctl"><label for="batt">Battery voltage</label><input id="batt" type="range" min="2.7" max="4.35" step="0.01" value="4.00"><output id="batt-out" for="batt">4.00 V</output></div>
         <div class="ctl"><label for="temp">Temperature</label><input id="temp" type="range" min="-10" max="80" step="1" value="25"><output id="temp-out" for="temp">25 °C</output></div>
@@ -206,7 +238,7 @@ details > summary { cursor: pointer; }
         </div>
       </section>
 
-      <section class="card">
+      <section class="card o3">
         <h2>Firmware</h2>
         <dl class="kv">
           <dt>State</dt><dd id="fw-state">–</dd>
@@ -218,7 +250,7 @@ details > summary { cursor: pointer; }
         </dl>
       </section>
 
-      <section class="card">
+      <section class="card o4">
         <h2>Driver</h2>
         <h3 id="drv-main-title">Main LED</h3>
         <dl class="kv">
@@ -236,7 +268,7 @@ details > summary { cursor: pointer; }
         </dl>
       </section>
 
-      <section class="card">
+      <section class="card o5">
         <h2>Emulator</h2>
         <div class="ctl">
           <label for="board">Light</label>
@@ -266,29 +298,6 @@ details > summary { cursor: pointer; }
         <p class="err" id="err" hidden></p>
       </section>
 
-      <section class="card">
-        <h2>Events</h2>
-        <ul class="log" id="log"></ul>
-      </section>
-
-      <section class="card">
-        <details>
-          <summary><h2 style="display:inline">Quick reference</h2></summary>
-          <table class="ref">
-            <tr><td>1C</td><td>On / off</td></tr>
-            <tr><td>1H</td><td>Off: lowest level · On: ramp brighter / dimmer</td></tr>
-            <tr><td>2C</td><td>Off: ceiling · On: turbo / back</td></tr>
-            <tr><td>3C</td><td>Off: battery check · On: next channel, or smooth / stepped ramp if only one channel is enabled</td></tr>
-            <tr><td>4C</td><td>Off or on: lockout · In lockout: 3C unlocks, 4C turns on</td></tr>
-            <tr><td>3H</td><td>Off: strobe modes (Advanced UI) · On, HSV channel: change the color</td></tr>
-            <tr><td>10H</td><td>Off: Simple UI ↔ Advanced UI</td></tr>
-            <tr><td>7H</td><td>Ramp: ramp config (floor, ceiling, speed / steps)</td></tr>
-            <tr><td>9H</td><td>On: channel modes (enable / disable channels)</td></tr>
-            <tr><td>10H</td><td>Ramp: ramp extras (manual memory, turbo style, smooth steps)</td></tr>
-            <tr><td>13H</td><td>Factory reset: hold the switch and click "Remove and reinsert battery"</td></tr>
-          </table>
-        </details>
-      </section>
     </div>
   </div>
 </div>

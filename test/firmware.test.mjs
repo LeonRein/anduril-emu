@@ -175,6 +175,24 @@ test('lume10: battery check digits all come from one voltage reading', () => {
   }
 });
 
+test('lume10: battery check after very quick 3C still blinks the voltage', () => {
+  // With Smooth Steps, the light is still fading out from the clicks when
+  // 3C completes. Batt Check used to start with every delay already
+  // aborted, skip its readout and (Simple UI) turn off right away.
+  for (const press of [0.02, 0.03, 0.04]) {
+    const b = boot10({ battery: 4.0 });
+    for (let i = 0; i < 3; i++) { b.setButton(true); b.run(press); b.setButton(false); if (i < 2) b.run(0.09); }
+    let on = false, blinks = 0, seen = false;
+    for (let i = 0; i < 1500; i++) {
+      b.run(0.01);
+      const lit = b.takeOutputs().mainPeak > 0;
+      if (b.stateName() === 'battcheck_state') { seen = true; if (lit && !on) blinks++; on = lit; }
+      else if (seen) break;
+    }
+    assert.ok(seen && blinks >= 6, `${press * 1000} ms presses: ${blinks} blinks`);
+  }
+});
+
 test('lume10: boots, 1C on at level 70 on the buck path 3, button LED lit', () => {
   const b = boot10();
   assert.match(b.versionString(), /^0453/);

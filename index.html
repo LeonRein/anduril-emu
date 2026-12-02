@@ -66,15 +66,19 @@ h1 { font: 600 26px/1.1 var(--font-head); margin: 0; letter-spacing: 0.01em; }
   display: grid; gap: 14px; padding: 16px; min-width: 0;
 }
 .stage .err { color: #ff8a7a; background: #2a1414; border-radius: 6px; padding: 6px 10px; margin: 0; }
-.stage-top { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; align-items: start; }
-.stage canvas { width: min(100%, 330px, 42vh); min-width: 200px; aspect-ratio: 1 / 1; display: block; border-radius: 50%; margin: 0 auto; }
-.side { min-height: 280px; min-width: 0; display: grid; align-content: start; gap: 8px; }
+.stage-top { display: grid; grid-template-columns: minmax(200px, 1fr) 250px; gap: 16px; align-items: start; }
+.stage canvas { width: min(100%, 330px, 42vh); aspect-ratio: 1 / 1; display: block; border-radius: 50%; margin: 0 auto; }
+/* fixed-size slot: its content changes every frame, its size never does */
+.side { height: 300px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; contain: layout; }
+#outputs { min-width: 0; }
 
 /* outputs: compact, one box per emitter */
-.out { display: grid; gap: 4px; padding: 8px 10px; background: #141920; border: 1px solid #222a33; border-radius: 8px; }
-.out .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.out .name { font-size: 12px; color: #9aa6b2; display: flex; align-items: center; gap: 6px; letter-spacing: 0.02em; }
-.out .val { font: 500 16px var(--font-mono); color: #f1f4f7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.out { display: grid; gap: 4px; padding: 8px 10px; background: #141920; border: 1px solid #222a33; border-radius: 8px; min-width: 0; }
+.out .top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px; }
+.out .name { font-size: 12px; color: #9aa6b2; display: flex; align-items: center; gap: 6px; letter-spacing: 0.02em; white-space: nowrap; }
+.out .val { font: 500 16px var(--font-mono); color: #f1f4f7; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; min-width: 0; overflow: hidden; }
+.bar-row { display: grid; grid-template-columns: minmax(0, 1fr) 5ch; gap: 8px; align-items: center; }
+.ma { font: 500 12px/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: #c9d1da; white-space: nowrap; }
 .out .track { height: 6px; background: #222a33; border-radius: 3px; overflow: hidden; }
 .out .fill { height: 100%; width: 0; border-radius: 3px; }
 .out .bars { display: grid; gap: 3px; }
@@ -88,7 +92,8 @@ h1 { font: 600 26px/1.1 var(--font-head); margin: 0; letter-spacing: 0.01em; }
 .mh-items li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; padding: 3px 6px; border-radius: 5px; color: #aeb8c3; }
 .mh-items li .n { font-family: var(--font-mono); color: #6f7b88; text-align: right; }
 .mh-items li .st { font: 11.5px var(--font-mono); color: #7f8b98; }
-.mh-items li .ex { grid-column: 2 / -1; color: #e6cfb2; font-size: 12px; }
+/* the current item's explanation: one fixed box under the list */
+.mh-desc { color: #e6cfb2; font-size: 12px; line-height: 1.35; min-height: calc(3 * 1.35em); padding: 4px 6px 0; border-top: 1px solid #222a33; margin-top: 4px; }
 .mh-items li.cur { background: #3a2a18; color: #fff3e3; }
 .mh-items li.cur .n { color: #ffc27a; }
 
@@ -108,16 +113,19 @@ h1 { font: 600 26px/1.1 var(--font-head); margin: 0; letter-spacing: 0.01em; }
 .switch.down { transform: translateY(5px); box-shadow: 0 1px 0 #05070a, inset 0 0 0 6px #14181d; }
 .switch:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .now { display: grid; gap: 6px; min-width: 0; min-height: 104px; align-content: start; }
-.now-state { font-size: 15px; color: #f1f4f7; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; }
+.now-state { font-size: 15px; color: #f1f4f7; display: flex; flex-wrap: wrap; align-items: baseline; min-height: 1.6em; }
+.now-state .lvl { display: inline-block; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 .now-state b { font: 600 17px var(--font-head); letter-spacing: 0.02em; }
 .now-state .sep { color: #5c6773; margin: 0 6px; }
 .badge { font: 500 11px var(--font-mono); color: #cfd8e1; border: 1px solid #39424d; border-radius: 4px; padding: 0 5px; margin-left: 8px; align-self: center; }
-.chip { font: 600 12px var(--font-mono); color: #1b1206; background: #ffb35c; border-radius: 4px; padding: 0 6px; margin-left: 6px; align-self: center; }
+.chip { font: 600 12px var(--font-mono); color: #1b1206; background: #ffb35c; border-radius: 4px; padding: 0 6px; margin-left: 6px; align-self: center; min-width: 4ch; text-align: center; }
+.chip.off { visibility: hidden; }
 .now-msg { font-size: 14px; color: #c9d1da; line-height: 1.4; }
 .now-msg strong { color: #ffc27a; font-weight: 600; }
 .now-msg kbd { font: 500 12px var(--font-mono); color: #e7ecf1; background: #222932; border: 1px solid #39424d; border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
 .now-msg .acts { display: block; color: #8d99a6; font-size: 12.5px; margin-top: 2px; }
 .now-msg .acts code { font: 12px var(--font-mono); color: #ffc27a; }
+.now-msg .digits { display: inline-block; min-width: 9ch; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .now-bar { height: 5px; background: #222a33; border-radius: 3px; overflow: hidden; }
 .now-bar.off { visibility: hidden; }
 .now-bar div { height: 100%; width: 0; background: #ffb35c; }
@@ -165,10 +173,20 @@ select { font: 13px var(--font-body); padding: 4px 6px; border-radius: 6px; bord
   .col { display: contents; }
   .o1 { order: 1; } .o2 { order: 2; } .o3 { order: 3; } .o4 { order: 4; } .o5 { order: 5; }
 }
+@media (max-width: 1000px) {
+  /* light, then the switch, then outputs / menu, so nothing above the
+     switch changes height while it is held */
+  .stage-top { display: contents; }
+  .stage canvas { order: 1; }
+  .stage-row { order: 2; }
+  .side { order: 3; height: auto; min-height: 0; }
+  /* the status line may need 2 lines here; reserve them so menu item
+     names of different lengths don't move the guidance */
+  .now-state { min-height: calc(2 * 1.45em); align-content: flex-start; }
+  #menu-side { min-height: 300px; }
+}
 @media (max-width: 600px) {
-  .stage-top { grid-template-columns: minmax(0, 1fr); }
   .stage canvas { width: min(100%, 36vh, 300px); }
-  .side { min-height: 0; }
   .switch { width: 96px; height: 96px; }
   .switch::after { inset: 28px; }
   .fwline { margin-left: 0; }
@@ -196,12 +214,12 @@ select { font: 13px var(--font-body); padding: 4px 6px; border-radius: 6px; bord
                 <div class="top"><span class="name">Main LED</span><span class="val" id="val-main">0</span></div>
                 <div class="track"><div class="fill" id="bar-main" style="background:#f3e6c8"></div></div>
               </div>
-              <div class="out" title="Aux LEDs: drive current per color (red / green / blue). Bars: position on the aux ramp.">
+              <div class="out" title="Aux LEDs: total drive current, and the current per color (mA) next to each bar. Bars: position on the aux ramp.">
                 <div class="top"><span class="name"><i class="swatch" id="aux-swatch"></i>Aux LEDs</span><span class="val" id="val-aux">off</span></div>
                 <div class="bars">
-                  <div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div>
-                  <div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div>
-                  <div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div>
+                  <div class="bar-row"><div class="track"><div class="fill" id="bar-r" style="background:#e5484d"></div></div><span class="ma" id="ma-r">0</span></div>
+                  <div class="bar-row"><div class="track"><div class="fill" id="bar-g" style="background:#30a46c"></div></div><span class="ma" id="ma-g">0</span></div>
+                  <div class="bar-row"><div class="track"><div class="fill" id="bar-b" style="background:#3e63dd"></div></div><span class="ma" id="ma-b">0</span></div>
                 </div>
               </div>
               <div class="btnled-line">Button LED <b id="val-btn">off</b></div>
@@ -209,16 +227,17 @@ select { font: 13px var(--font-body); padding: 4px 6px; border-radius: 6px; bord
             <div id="menu-side" hidden>
               <div class="mh-head" id="mh-title"></div>
               <ol class="mh-items" id="mh-items"></ol>
+              <div class="mh-desc" id="mh-desc"></div>
             </div>
           </div>
         </div>
 
         <div class="stage-row">
           <div class="switch" id="switch" role="button" tabindex="0" aria-label="Switch (press and hold)" aria-pressed="false"></div>
-          <div class="now" aria-live="polite">
+          <div class="now">
             <div class="now-state" id="now-state">–</div>
-            <div class="now-msg" id="now-msg"></div>
             <div class="now-bar off" id="now-barwrap"><div id="now-bar"></div></div>
+            <div class="now-msg" id="now-msg"></div>
           </div>
         </div>
       </section>

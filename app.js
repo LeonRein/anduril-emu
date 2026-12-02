@@ -49,6 +49,8 @@ const ACTIONS = {
     tactical_state: '1H high · 2H low · 3H strobe · 6C exit · 7H tactical config',
   },
 };
+// strobe modes in Anduril's order (strobe_mode_te; all enabled on these lights)
+const STROBE_NAMES = ['Party strobe', 'Tactical strobe', 'Police strobe', 'Lightning', 'Candle', 'Bike flasher'];
 const BLINKY_STATES = { battcheck_state: 'Battery check', tempcheck_state: 'Temperature check', version_check_state: 'Version check' };
 const CHANNEL_NAMES = ['Main LEDs', 'Aux HSV', 'Aux red', 'Aux yellow', 'Aux green', 'Aux cyan', 'Aux blue', 'Aux purple', 'Aux white'];
 const PATH_NAMES = ['none', 'moon (path 1)', 'low (path 2)', 'high (path 3)'];
@@ -379,14 +381,18 @@ function drawLight(o) {
   }
 }
 
+// ---------- DOM helpers: only write when something changed ----------
+const domCache = new Map();
+function setText(id, t) { if (domCache.get(id) !== t) { domCache.set(id, t); $(id).textContent = t; } }
+function setHtml(id, h) { if (domCache.get(id) !== h) { domCache.set(id, h); $(id).innerHTML = h; } }
+
 // ---------- outputs (stage side slot) ----------
 function fmtOutput(v, fet) {
   if (fet) return 'FET turbo';
   const u = Board.info.unit === '%' ? ' %' : ' lm';
   if (v <= 0) return 'off';
-  if (v < 0.001) return `${v.toPrecision(2)}${u}`;
-  if (v < 0.01) return `${v.toFixed(4)}${u}`;
-  if (v < 1) return `${v.toFixed(3)}${u}`;
+  // 2 significant digits below 1, then 1 decimal, then none (never 1e-6)
+  if (v < 1) return `${v.toFixed(Math.min(8, 1 - Math.floor(Math.log10(v))))}${u}`;
   if (v < 100) return `${v.toFixed(1)}${u}`;
   return `${Math.round(v)}${u}`;
 }
@@ -409,16 +415,20 @@ function auxBar(ma, i) {
 
 function renderOutputs(o) {
   const fetOn = o.mainInfo.fet && o.mainNow > 0;
-  $('val-main').textContent = fmtOutput(o.mainOutput, fetOn);
+  setText('val-main', fmtOutput(o.mainOutput, fetOn));
   $('bar-main').style.width = `${mainBar(o.mainOutput) * 100}%`;
   const [r, g, bl] = o.auxMilliamps;
-  $('val-aux').textContent = r + g + bl > 0 ? `${fmtMa(r)} / ${fmtMa(g)} / ${fmtMa(bl)} mA` : 'off';
-  [r, g, bl].forEach((v, i) => { $('bar-' + 'rgb'[i]).style.width = `${auxBar(v, i) * 100}%`; });
+  const sum = r + g + bl;
+  setText('val-aux', sum > 0 ? `${fmtMa(sum)} mA` : 'off');
+  [r, g, bl].forEach((v, i) => {
+    $('bar-' + 'rgb'[i]).style.width = `${auxBar(v, i) * 100}%`;
+    setText('ma-' + 'rgb'[i], fmtMa(v));
+  });
   const look = auxLook(o.auxMilliamps);
   $('aux-swatch').style.background = look
     ? `rgb(${look.chroma.map((c) => Math.round(255 * c * (0.35 + 0.65 * look.bright))).join(',')})` : '';
   const bt = o.buttonLed;
-  $('val-btn').textContent = bt > 0.5 ? 'high' : bt > 0.01 ? 'low' : 'off';
+  setText('val-btn', bt > 0.5 ? 'high' : bt > 0.01 ? 'low' : 'off');
   sw.style.setProperty('--btnled', bt > 0.01 ? `rgba(160,200,255,${0.35 + 0.65 * bt})` : 'transparent');
   sw.style.setProperty('--btnglow', `${Math.round(bt * 18)}px`);
 }
@@ -543,17 +553,24 @@ function renderNow(o, raw, act, ch, simple) {
   }
 
   // status line
+  // (only values which stay put during animations: no per-flash levels,
+  //  and the chip keeps its space when it's not shown)
   const badge = simple === undefined ? '' : `<span class="badge">${simple ? 'Simple UI' : 'Advanced UI'}</span>`;
-  const chip = presses.chip && o.time < presses.chip.until ? `<span class="chip">${esc(presses.chip.text)}</span>` : '';
+  const chipOn = presses.chip && o.time < presses.chip.until;
+  const chip = `<span class="chip${chipOn ? '' : ' off'}">${chipOn ? esc(presses.chip.text) : '00'}</span>`;
   let state;
   if (m) {
     state = `<b>${esc(m.title)}</b>${cur ? `<span class="sep">›</span>${m.step} ${esc(cur[0])}` : ''}`;
+  } else if (raw === 'strobe_state') {
+    const st = board.readVar('current_strobe_type');
+    state = `<b>${esc(STROBE_NAMES[st] || `Strobe mode ${st}`)}</b>`;
   } else {
     const name = STATE_NAMES[raw] || raw;
     state = `<b>${esc(name)}</b><span class="sep">·</span><span title="channel ${ch}">${esc(CHANNEL_NAMES[ch] || '?')}</span>`
-      + (act ? `<span class="sep">·</span>level ${act} / 150` : '');
+      + (raw === 'steady_state' || raw === 'momentary_state'
+        ? `<span class="sep">·</span>level&nbsp;<span class="lvl">${act}</span>&nbsp;/ 150` : '');
   }
-  $('now-state').innerHTML = state + badge + chip;
+  setHtml('now-state', state + badge + chip);
 
   // guidance
   let msg = '', bar = null;
@@ -579,7 +596,7 @@ function renderNow(o, raw, act, ch, simple) {
   } else {
     menu.saved = null;
     if (blinks.state) {
-      msg = `Blinking: <strong>${blinks.text() || '…'}</strong>`
+      msg = `Blinking: <strong class="digits">${blinks.text() || '…'}</strong>`
         + (blinks.state === 'battcheck_state' ? ' (volts, then hundredths)' : '');
     } else if (!pressedOnce) {
       msg = coarse ? 'Press and hold the round button to use the switch.'
@@ -587,7 +604,7 @@ function renderNow(o, raw, act, ch, simple) {
     }
     msg += actionsHtml(raw, simple);
   }
-  $('now-msg').innerHTML = msg;
+  setHtml('now-msg', msg);
   const showBar = !!(bar && bar.total);
   $('now-barwrap').classList.toggle('off', !showBar);
   if (showBar) $('now-bar').style.width = `${100 * (1 - bar.remaining / bar.total)}%`;
@@ -596,17 +613,17 @@ function renderNow(o, raw, act, ch, simple) {
   $('outputs').hidden = !!m;
   $('menu-side').hidden = !m;
   if (!m) { menu.key = ''; return m; }
-  $('mh-title').textContent = `${m.title} · opened with ${m.open}`;
+  setText('mh-title', `${m.title} · opened with ${m.open}`);
   const key = m.id + '|' + m.step + '|' + m.items.map((i) => i[1]).join('|');
   if (key === menu.key) return m;
   menu.key = key;
   $('mh-items').innerHTML = m.items.map((it, i) => {
-    const [desc, status] = it[1].split(/ Currently: /);
+    const status = it[1].split(/ Currently: /)[1];
     const isCur = i + 1 === m.step;
     return `<li class="${isCur ? 'cur' : ''}"><span class="n">${i + 1}</span><span>${esc(it[0])}</span>`
-      + `<span class="st">${status ? esc(status.replace(/\.$/, '')) : ''}</span>`
-      + (isCur ? `<span class="ex">${esc(desc)}</span>` : '') + '</li>';
+      + `<span class="st">${status ? esc(status.replace(/\.$/, '')) : ''}</span></li>`;
   }).join('');
+  $('mh-desc').textContent = cur ? cur[1].split(/ Currently: /)[0] : '';
   return m;
 }
 

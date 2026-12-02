@@ -94,7 +94,8 @@ npm test
 - `test/firmware.test.mjs` runs the real Anduril firmware for both lights and checks
   booting, on/off, ramping, turbo, battery check digits, lockout, saving
   settings across a battery change, low-voltage behavior, and enabling a
-  channel through the 9H menu, and the Lume10's FET turbo and smooth gear changes.
+  channel through the 9H menu, and the Lume10's FET turbo, smooth gear changes,
+  and battery check digits that all come from one voltage reading.
 
 ## Updating the default firmware
 

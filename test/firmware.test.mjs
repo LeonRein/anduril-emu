@@ -151,6 +151,30 @@ function boot10(opts) {
   return b;
 }
 
+test('lume10: battery check digits all come from one voltage reading', () => {
+  // At exactly 4.00 V the reading flips between 3.99 and 4.00 V. The light
+  // must blink "3.99" or "4.00", never a mix like "3.90" (it used to read the
+  // voltage again for the last digit, a few seconds after the first ones).
+  // 3+9+9 = 21 blinks, 4+0+0 = 4+1+1 = 6 blinks; "3.90" would be 13.
+  for (const wait of [20, 40]) {  // waits that blinked "3.90" before the fix
+    const b = new Lume10(FW10, { battery: 4.0 });
+    b.run(wait);
+    b.takeOutputs();
+    // (60 ms presses: with very short ones the light can still be fading out
+    //  from the clicks when battery check starts, which cancels the readout)
+    for (let i = 0; i < 3; i++) { b.setButton(true); b.run(0.06); b.setButton(false); if (i < 2) b.run(0.09); }
+    let on = false, blinks = 0;
+    for (let i = 0; i < 1800; i++) {
+      b.run(0.01);
+      const lit = b.takeOutputs().mainPeak > 0;
+      if (b.stateName() !== 'battcheck_state') { if (i > 100) break; continue; }
+      if (lit && !on) blinks++;
+      on = lit;
+    }
+    assert.ok(blinks === 21 || blinks === 6, `after ${wait} s: ${blinks} blinks`);
+  }
+});
+
 test('lume10: boots, 1C on at level 70 on the buck path 3, button LED lit', () => {
   const b = boot10();
   assert.match(b.versionString(), /^0453/);

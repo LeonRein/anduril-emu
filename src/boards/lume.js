@@ -9,7 +9,7 @@
 
 import { AVRDD } from '../mcu/avrdd.js';
 import { AW2016 } from '../devices/aw2016.js';
-import { loadFirmware } from '../avr/loader.js';
+import { loadFirmware, functionsByAddress } from '../avr/loader.js';
 
 const VREF_MV = { 0: 1024, 1: 2048, 2: 4096, 3: 2500 };
 
@@ -44,11 +44,11 @@ export class LumeBoard {
   constructor(firmwareBytes, opts = {}) {
     const fw = loadFirmware(firmwareBytes, 0x8000, 0x100);
     this.symbols = fw.symbols;
-    this.funcByAddr = new Map();
+    this.funcByAddr = functionsByAddress(fw.symbols);
     this.dataSyms = new Map();
     this.flashSyms = new Map();
     for (const s of fw.symbols) {
-      if (s.kind === 'func') this.funcByAddr.set(s.addr, s.name);
+      if (s.kind === 'func') continue;
       else if (s.kind === 'flash') this.flashSyms.set(s.name, s);
       else this.dataSyms.set(s.name, s);
     }

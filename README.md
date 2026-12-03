@@ -89,6 +89,9 @@ much faster than real time and the page can run in real time easily.
 npm test
 ```
 
+- `test/loader.test.mjs` checks that the ELF loader names code addresses by
+  their function, also in builds with debug info, which put thousands of
+  compiler labels (`.LVL958`, `.Loc.3064`, `L0`) at the same addresses.
 - `test/cpu.test.mjs` runs `test/cputest/alu.c`, compiled for the AVR32DD20
   with `-Os` and `-O2`, and compares its results with a native build.
 - `test/firmware.test.mjs` runs the real Anduril firmware for both lights and checks
@@ -109,7 +112,9 @@ npm run embed
 ```
 
 `--strip-debug` keeps the symbol table, which the debug view, the menu
-assistant and the bars use. The file name tells which light it is for.
+assistant and the bars use, and makes the file about 16 times smaller.
+Unstripped files work too (the loader skips the compiler's own labels).
+The file name tells which light it is for.
 
 ## License
 
